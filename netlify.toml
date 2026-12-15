@@ -1,0 +1,4 @@
+# Plain static site: a single self-contained index.html, no framework or build step.
+[build]
+  publish = "."
+  command = ""
