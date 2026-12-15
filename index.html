@@ -695,7 +695,8 @@ const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],O=[0,0,0],N=[0,-1,0],I=[1,1,1],W=[-1,0,0],B=
 const col=c=>typeof c==='number'?[((c>>16)&255)/255,((c>>8)&255)/255,(c&255)/255]:c;
 
 const len=a=>Math.hypot(...a);
-function interior(face,vtx,t){
+function interior(face,vtx,t,connected=false){
+ let entryUnbaked=false;
  const plan=[],bake=(x,y,w,h,a,u,v,n)=>{plan.push([x,y,w,h,...a,...u,...v,...n]);return [(x+.77)/1536,(y+.77)/1024,(x+w-.77)/1536,(y+h-.77)/1024]};
  if(t===7){
    bake(0,0,288,480,[-32,1.5,4],[24,0,0],[0,40,0],Z);
@@ -718,7 +719,7 @@ function interior(face,vtx,t){
  function quad(a,b,c,d,n,m,k){
    let u=sub(b,a),v=sub(d,a);
    let w=len(u),h=len(v);
-   if(w*h<.65||Math.min(w,h)<.119||m===20||m===21||m===23||m===14||(n[2]<-.98&&a[2]<1.1)||(n[1]<-.99&&a[1]<.20)){
+   if(entryUnbaked||w*h<.65||Math.min(w,h)<.119||m===20||m===21||m===23||m===14||(n[2]<-.98&&a[2]<1.1)||(n[1]<-.99&&a[1]<.20)){
      face(a,b,c,d,n,m,k,[0,0,0,0]);return
    }
    planes.push([a,b,c,d,n,m,k,u,v,Math.min(260,Math.max(3,Math.ceil(w*9))),Math.min(170,Math.max(3,Math.ceil(h*9)))])
@@ -841,6 +842,7 @@ function om(x,y,z,w){const v=[[59,343],[60,354],[67,371],[73,379],[81,385],[99,3
   box(0,19.29,2.334,48,.061,.065,light,20);
   box(0,19.217,1.04,48,.071,.098,light,20);
   for(let s of [-1,1]){
+   if(connected&&s===1)continue; // open stairwell above the right flight
    box(22.72*s,19.65,21,2.56,.7,37.8,0xeee7da,18);
    box(21.41*s,19.35,21,.106,.131,37.8,light,20);
    box(18.97*s,19.932,17,.233,.162,27,0x34302b,13);
@@ -867,7 +869,7 @@ function om(x,y,z,w){const v=[[59,343],[60,354],[67,371],[73,379],[81,385],[99,3
     face(K(z),K(z+.32),L(z+.32),L(z),unit([1,0,(edge(z)-edge(z+.32))/.32]),17,j%4===0?0xd8cfc2:0xeee5d9,[0,0,0,0])
    }
   }
-  if(t!==2&&t!==6){
+  if(connected){}else if(t!==2&&t!==6){
    for(let j=0;j<2;j++){
     let z=6.13+7.17*j;
     box(23.85,10.38,z,.255,8.15,5.93,teak,11);
@@ -878,6 +880,7 @@ function om(x,y,z,w){const v=[[59,343],[60,354],[67,371],[73,379],[81,385],[99,3
    for(let z of [2,4,6,8])box(23.84,10,z,.18,18,.05,0xc5ad89,16)
   }
  }
+ if(connected&&t===3){entryUnbaked=true;connectedEntry();entryUnbaked=false;vtx.structure();}
  if(t!==4&&t!==7)surround();
  if(t===0) kitchen();
  if(t===1) shrine();
@@ -1386,6 +1389,57 @@ function om(x,y,z,w){const v=[[59,343],[60,354],[67,371],[73,379],[81,385],[99,3
   post(-5.959,2.56,10.433,3.5,.396,0xe0b684,15);
   post(-5.959,3.516,10.433,3.817,.113,light,20,9,.011);
  }
+ function connectedEntry(){
+  // One world: porch, open double entrance, right-hand stairs and upper landing.
+  const plaster=0xe9e1d4,trim=0x9a6540,iron=0x323536,slab=0xb6a994;
+  // Front facade and header leave a genuine 1.65m x 2.1m opening.
+  for(const side of [-1,1])box(side*14.75,10,40.32,18.5,20,.64,plaster,18);
+  box(0,17,40.32,11,6,.64,plaster,18);
+  for(const side of [-1,1]){
+   box(side*5.5,7,40,.35,14,1.0,teak,11);
+   // Open timber leaves aligned with the interior wall of the doorway.
+   box(side*5.27,6.8,37.1,.24,13.5,5.35,trim,11);
+   for(const y of [1.5,5.3,9.1,12.3])box(side*5.11,y,37.1,.11,.12,5.12,teak,24);
+   box(side*5.07,6.6,34.8,.24,.65,.17,gold,16);
+   box(side*5.62,7.05,40.83,.16,14.1,.17,walnut,11);
+  }
+  box(0,14.15,40,11.65,.35,1.0,teak,11);
+  box(0,.035,40.15,11.1,.07,.9,stone,12);
+  box(0,-.23,44,20,.44,8,slab,12);
+  for(let x=-9;x<=9;x+=3)box(x,.005,44,.025,.012,8,0x8d8271,10);
+  for(let z=41;z<=47;z+=2)box(0,.007,z,20,.014,.025,0x8d8271,10);
+  box(0,-.43,48.45,21,.42,.9,slab,12);
+  for(const s of [-1,1]){
+   box(s*9.3,9.5,43.9,.8,19,.8,plaster,18);
+   box(s*7.4,10.9,40.72,.65,1.45,.42,iron,13);
+   box(s*7.4,10.9,41,.42,1.05,.14,light,20);
+  }
+  box(0,19.35,44,20,.7,8,plaster,18);
+  // Eighteen 167mm risers and 267mm goings. Tile faces are separate materials.
+  const left=17,right=24,run=32/18,rise=20/18;
+  for(let i=0;i<18;i++){
+   const top=(i+1)*rise,front=38-i*run,back=front-run;
+   box((left+right)/2,(top-.035)/2,(front+back)/2,6.96,top-.035,run-.035,slab,18);
+   box(left-.045,top-.09,(front+back)/2,.09,.18,run,trim,11);
+   // Closed baluster railing on the exposed hall side.
+   const z=front-.22;
+   post(left+.19,top,z,top+6,.095,iron,13,10);
+   post(left+.19,top,z-.64,top+5.6,.055,iron,13,8);
+   if(i<17)tube([left+.19,top+6,z],[left+.19,top+rise+6,z-run],.19,walnut,11,12);
+   if(i%3===0)box(right-.18,top+.35,back+.25,.12,.25,.75,light,20);
+  }
+  box(20.5,19.82,4,7,.32,4,slab,18);
+  post(17.19,20,4.2,26,.095,iron,13,10);
+  tube([17.19,26,6.22],[17.19,26,2.2],.19,walnut,11,12);
+  // A genuine stairwell opening with a visually finished upper-floor landing.
+  box(24.25,26,20,.5,12,40,plaster,18);
+  box(20,26,0,8,12,.5,plaster,18);
+  box(20,26,39.8,8,12,.5,plaster,18);
+  box(20,32,20,8,.5,40,plaster,18);
+  box(15.8,26,20,.4,12,40,plaster,18);
+  box(20.5,25.2,.32,4.5,10.4,.25,teak,11);
+  box(21.85,25.1,.53,.12,.22,.15,gold,16);
+ }
  function lounge(){
   const moss=0x4d6259,cream=0xdcd0ba,sand=0xbca98e;
   // Television and slim floating oak console
@@ -1422,7 +1476,7 @@ function om(x,y,z,w){const v=[[59,343],[60,354],[67,371],[73,379],[81,385],[99,3
    round(x,y,z,r*2,r*2,r*2,r,0xffe6bf,20,7)
   }
   // Soft linen sofa with separate feather cushions and oak plinth
-  const sx=16.43,sz=13.365;
+  const sx=connected?10.4:16.43,sz=13.365;
   round(sx,.499,sz,6.048,.75,16.75,.242,teak,11);
   round(sx,1.049,sz,6.515,1.091,17.367,.402,0xbfae96);
   round(sx+2.633,2.849,sz,1.564,4.733,17.208,.53,0xc9ba9f);
@@ -1701,7 +1755,15 @@ function layout(mode,id){
        }
      }
    }
-   if(isStep)for(let j=0;j<10;j++){
+   if(isStep&&p.connected&&p.theme===3){
+     const w=7,run=32/18,rise=20/18;
+     for(let j=0;j<18;j++){
+       const y=(j+1)*rise,z=38-j*run;
+       const top=item(0,[17,y,z-run],[w,0,0],[0,0,run]);top.entryStep=true;A.push(top);
+       const riser=item(1,[17,y,z],[w,0,0],[0,-rise,0]);riser.entryStep=true;A.push(riser);
+     }
+     const landing=item(0,[17,20,2],[7,0,0],[0,0,4]);landing.entryStep=true;A.push(landing);
+   }else if(isStep)for(let j=0;j<10;j++){
       const y=(j+1)*stepH,z=18-2*j;
       A.push(item(0,[-stepWidth/2,y,z],[stepWidth,0,0],[0,0,2]));
       A.push(item(1,[-stepWidth/2,y,z+2],[stepWidth,0,0],[0,-stepH,0]));
@@ -1736,7 +1798,7 @@ const sceneCache={};
 function build(mode,id,part=''){
  let tiles=layout(mode,id);const list=[];
  if(part){
-  tiles=tiles.filter(q=>part==='steps'?isStep&&q.id<4:part==='floor'?q.n[1]>.51&&q.a[1]===0:part==='wall'?q.n[1]<.51:false);
+  tiles=tiles.filter(q=>part==='steps'?isStep&&(p.connected?!!q.entryStep:q.id<4):part==='floor'?q.n[1]>.51&&q.a[1]===0:part==='wall'?q.n[1]<.51:false);
   for(let q of tiles)q.zone=part;
  }
  let extras=[];
@@ -1793,7 +1855,10 @@ function build(mode,id,part=''){
  }
  if(isStep&&mode===3)stairBody(face);
  if(mode===4&&(!part||part==='shell')){
-   if(p.theme===7){}else if(!isDeck)face([-24,20,0],[24,20,0],[24,20,40],[-24,20,40],N,9,0xf3e9dc);
+   if(p.theme===7){}else if(p.connected&&p.theme===3){
+    face([-24,20,0],[16,20,0],[16,20,40],[-24,20,40],N,9,0xf3e9dc);
+    face([16,20,0],[24,20,0],[24,20,2],[16,20,2],N,9,0xf3e9dc);
+   }else if(!isDeck)face([-24,20,0],[24,20,0],[24,20,40],[-24,20,40],N,9,0xf3e9dc);
    else {
      face([-24,20,0],[24,20,0],[24,0,0],[-24,0,0],Z,8,[48,20,0]);
      face([-24,20,0],[-24,20,40],[-24,0,40],[-24,0,0],X,8,[40,20,0]);
@@ -1803,7 +1868,7 @@ function build(mode,id,part=''){
    if(isStep)stairRail(face,vtx);
  }
  const blockStart=list.length/12;let wallEnd=blockStart;vtx.structure=()=>{wallEnd=list.length/12};
- if(mode===4&&(!part||part==="shell"))extras=interior(face,vtx,p.theme);
+ if(mode===4&&(!part||part==="shell"))extras=interior(face,vtx,p.theme,!!p.connected);
  return {tiles,extras,theme:p.theme,buffer:new Float32Array(list),wallEnd,blockStart,count:list.length/12};
 }
 function scene(){
@@ -1816,10 +1881,10 @@ function scene(){
 }
 function camera(w,h,preview=null){
  // Walk camera is opt-in and used only by the mixed room designer.
- if(p.mode===4&&p.walk&&preview&&p.theme!==7&&p.theme!==4){
-  const {yaw,pitch,z}=p.walk,sa=Math.sin(yaw),ca=Math.cos(yaw),sb=Math.sin(pitch),cb=Math.cos(pitch);
+ if(p.mode===4&&(p.walk||p.connected&&p.entryPose)&&preview&&p.theme!==7&&p.theme!==4){
+  const {yaw,pitch,z,x=0}=p.walk||p.entryPose,sa=Math.sin(yaw),ca=Math.cos(yaw),sb=Math.sin(pitch),cb=Math.cos(pitch);
   const right=[ca,0,-sa],up=[-sa*sb,cb,-ca*sb],back=[sa*cb,sb,ca*cb];
-  const eye=[0,10,z],focal=Math.min(w*.73,h*.89),D=20;
+  const eye=[x,10,z],focal=Math.min(w*.73,h*.89),D=20;
   const basis=[right[0],up[0],back[0],right[1],up[1],back[1],right[2],up[2],back[2]];
   return {w,h,focal,eye,theme:p.theme,skin:skin(),macro:false,proj:[2*focal/w,2*focal/h,0,0],basis,back,right,up,D,target:sub(eye,mul(back,D)),data:preview,items:preview.tiles,mode:4,params:[p.gloss,p.depth,p.sweep,4],showDecor:p.decor,count:p.decor?preview.count:preview.wallEnd};
  }
@@ -1925,7 +1990,8 @@ const sceneLabels=['Kitchen','Pooja','Bathroom','Hall','Parking','Foyer','Bedroo
 const defaultZone=['wall','wall','wall','floor','floor','steps','wall','wall'];
 const regionNames=['wall','floor','steps'];
 const targetName={wall:'Wall',floor:'Floor',steps:'Stairs'};
-const slots=idx=>idx===4?['floor']:idx===5?['steps','wall','floor']:['wall','floor'];
+let dsConnectedHall=false;
+const slots=idx=>idx===4?['floor']:idx===5||idx===3&&dsConnectedHall?['steps','wall','floor']:['wall','floor'];
 const supports=(idx,zone,d)=>{
  if(!slots(idx).includes(zone))return false;
  if(idx===7)return zone==='wall'?d.group<=2:d.group===5||d.group===6;
@@ -1934,7 +2000,7 @@ const supports=(idx,zone,d)=>{
 };
 const pageList=new Map(DATA.map(row=>[row.data.page,row.data]));
 const initial=(idx)=>({
- wall:presetPages[idx][0],floor:presetPages[idx][1],steps:presetPages[idx][2],
+ wall:presetPages[idx][0],floor:presetPages[idx][1],steps:idx===3?63:presetPages[idx][2],
  wrap:idx===2||idx===7,zone:defaultZone[idx]
 });
 function makeMixer(){
@@ -1959,11 +2025,12 @@ function makeMixer(){
   return tree.get(page)
  }
  function buildMix(t,state,imgs){
-  const signature=t+'-'+(state.steps>0&&state.steps>=66?1:0);
+  const connected=t===3&&dsConnectedHall;
+  const signature=t+'-'+(state.steps>0&&state.steps>=66?1:0)+'-'+Number(connected);
   if(signature!==former){
    former=signature;cache={};
    holder=spec(t===5?state.steps:presetPages[t][1]);
-   Object.assign(holder.p,{theme:t,mode:4});roomShell=holder.build(4,0,'shell')
+   Object.assign(holder.p,{theme:t,mode:4,connected});roomShell=holder.build(4,0,'shell')
   }
   const keys=slots(t),parts=[],tiles=[];let n=0;
   function append(geometry,m,img,zone){
@@ -1976,7 +2043,7 @@ function makeMixer(){
   let groups=[];
   for(let key of keys){
    const page=state[key],m=spec(page),sig=page+'-'+(key==='wall'&&state.wrap);
-   Object.assign(m.p,{theme:t,mode:4,placement:key==='wall'?1:0,wrap:state.wrap});
+   Object.assign(m.p,{theme:t,mode:4,connected,placement:key==='wall'?1:0,wrap:state.wrap});
    if(cache[key]?.sig!==sig)cache[key]={sig,mesh:m.build(4,0,key)};
    const geo=cache[key].mesh;
    append(geo,m,imgs.get(page),key);groups.push(geo)
@@ -1986,12 +2053,12 @@ function makeMixer(){
   append(roomShell,base,imgs.get(state.floor),'shell');groups.push(roomShell);
   const buffer=new Float32Array(n*12);
   groups.forEach((g,i)=>buffer.set(g.buffer,parts[i].start*12));
-  model={theme:t,parts,count:n,buffer,wallEnd,blockStart:wallEnd-roomShell.wallEnd+(roomShell.blockStart??roomShell.wallEnd),tiles};
+  model={theme:t,connected,parts,count:n,buffer,wallEnd,blockStart:wallEnd-roomShell.wallEnd+(roomShell.blockStart??roomShell.wallEnd),tiles};
   return model
  }
  function view(w,h,control){
-  Object.assign(holder.p,control,{theme:model.theme,mode:4});
-  if(control.walk&&model.theme!==7&&model.theme!==4)return holder.camera(w,h,withTourWall(model));
+  Object.assign(holder.p,control,{theme:model.theme,mode:4,connected:model.connected});
+  if(control.walk&&!model.connected&&model.theme!==7&&model.theme!==4)return holder.camera(w,h,withTourWall(model));
   return holder.camera(w,h,model)
  }
  return {buildMix,view,hit:(...args)=>holder.intersect(...args)}
@@ -2281,7 +2348,10 @@ const feature={floor:'Floor',wall:'Wall',steps:'Steps'};
  const tourStops=[
   {room:7,pose:0,name:'Street view'},
   {room:7,pose:1,name:'Front entrance'},
-  {room:3,name:'Living hall'},
+  {room:3,name:'Main door · enter house',entry:{x:0,z:44,yaw:0,pitch:0}},
+  {room:3,name:'Grand entrance hall',entry:{x:0,z:34,yaw:-.54,pitch:0}},
+  {room:3,name:'Living hall · 360°',entry:{x:0,z:27,yaw:-.22,pitch:0}},
+  {room:3,name:'Connected staircase',entry:{x:9,z:32,yaw:-1.03,pitch:.06}},
   {room:0,name:'Kitchen'},
   {room:1,name:'Pooja room'},
   {room:2,name:'Bathroom'},
@@ -2289,7 +2359,7 @@ const feature={floor:'Floor',wall:'Wall',steps:'Steps'};
   {room:5,name:'Foyer & stairs'},
   {room:4,pose:0,name:'Parking'}
  ];
- let walkMode=false,tourSwitch=false,tourIndex=0;
+ let walkMode=false,tourSwitch=false,tourIndex=0,dsTourMove=0;
  const tourLaunch=node('button','');
  tourLaunch.id='dsTourLaunch';tourLaunch.type='button';
  tourLaunch.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/><path d="M5 5h3"/></svg>360° house tour';
@@ -2307,21 +2377,38 @@ const feature={floor:'Floor',wall:'Wall',steps:'Steps'};
   $('dsTourPrev').disabled=tourIndex===0;
   $('dsTourNext').textContent=tourIndex===tourStops.length-1?'Finish':'Next ›';
   $('dsTourLook').hidden=!p.walk;
-  if(p.walk)$('dsTourStep').textContent=p.walk.z===35?'Closer':'Step back';
-  $('dsTourHint').textContent=p.walk?'Drag or turn to look 360°. Switch rooms with Next.':slow?'Guided views (software rendering).':'Explore the existing view; Next moves to the next stop.';
+  if(p.walk)$('dsTourStep').textContent=(dsConnectedHall?p.walk.near:p.walk.z!==35)?'Step back':'Closer';
+  $('dsTourHint').textContent=p.walk?(dsConnectedHall?'Drag to look around. Next walks through the hall. Select floor, wall or stairs.':'Drag or turn to look 360°. Switch rooms with Next.'):slow?'Guided views (software rendering).':'Explore the existing view; Next moves to the next stop.';
  }
  function endTour(reset=true){
   if(!walkMode)return;
-  walkMode=false;p.walk=null;updateTour();
-  if(reset&&open)pose(0);
+  ++dsTourMove;
+  const wasConnected=dsConnectedHall;dsConnectedHall=false;
+  if(saved[3].zone==='steps')saved[3].zone='floor';
+  walkMode=false;p.walk=null;p.entryPose=null;updateTour();
+  if(reset&&open){pose(0);if(wasConnected){ready=false;refresh(true);apply();}}
  }
  function goTour(index){
   if(busy||index<0||index>=tourStops.length)return;
-  const stop=tourStops[index];walkMode=true;tourIndex=index;p.walk=null;
-  tourSwitch=true;
-  try{showRoom(stop.room)}finally{tourSwitch=false}
-  pose(stop.pose??0);
-  if(stop.room!==7&&stop.room!==4&&!slow)p.walk={yaw:0,pitch:0,z:35};
+  const stop=tourStops[index],seq=++dsTourMove;
+  const previous=walkMode&&dsConnectedHall&&stop.entry&&p.walk&&ready?{...p.walk}:null;
+  dsConnectedHall=!!stop.entry;
+  if(!dsConnectedHall&&saved[3].zone==='steps')saved[3].zone='floor';
+  walkMode=true;tourIndex=index;p.walk=null;p.entryPose=stop.entry||null;
+  if(!previous){tourSwitch=true;try{showRoom(stop.room)}finally{tourSwitch=false}pose(stop.pose??0);}
+  if(stop.entry&&!slow){
+   const goal={...stop.entry,near:false};
+   if(previous){
+    p.walk=previous;const start=performance.now(),duration=720;
+    const dy=Math.atan2(Math.sin(goal.yaw-previous.yaw),Math.cos(goal.yaw-previous.yaw));
+    const frame=now=>{
+     if(seq!==dsTourMove||!walkMode||!p.walk)return;
+     const q=clamp((now-start)/duration),f=q*q*(3-2*q);
+     p.walk={x:mix(previous.x||0,goal.x,f),z:mix(previous.z,goal.z,f),yaw:previous.yaw+dy*f,pitch:mix(previous.pitch,goal.pitch,f),near:false};
+     queue();if(q<1)requestAnimationFrame(frame);else{p.walk=goal;updateTour();queue();}
+    };requestAnimationFrame(frame);
+   }else p.walk=goal;
+  }else if(stop.room!==7&&stop.room!==4&&!slow)p.walk={yaw:0,pitch:0,z:35};
   updateTour();queue();
  }
  tourLaunch.onclick=()=>{goTour(0);if(walkMode)$('dsTourNext').focus({preventScroll:true})};
@@ -2330,7 +2417,7 @@ const feature={floor:'Floor',wall:'Wall',steps:'Steps'};
  $('dsTourNext').onclick=()=>{if(tourIndex===tourStops.length-1)endTour();else goTour(tourIndex+1)};
  $('dsTourLeft').onclick=()=>{if(p.walk){p.walk.yaw-=PI/4;queue()}};
  $('dsTourRight').onclick=()=>{if(p.walk){p.walk.yaw+=PI/4;queue()}};
- $('dsTourStep').onclick=()=>{if(p.walk){p.walk.z=p.walk.z===35?30:35;updateTour();queue()}};
+ $('dsTourStep').onclick=()=>{if(p.walk){++dsTourMove;if(dsConnectedHall){const entry=tourStops[tourIndex].entry;p.walk.near=!p.walk.near;p.walk.z=entry.z-(p.walk.near?3:0);}else p.walk.z=p.walk.z===35?30:35;updateTour();queue()}};
 const screens=['<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a5 5 0 0 1 1-10 6.7 6.7 0 0 1 12 0 5 5 0 0 1 1 10v6H5Zm1 2h12"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 20V10h14v10M3 10l5-4h8l5 4M9 6l3-4 3 4M9 20v-6l3-2 3 2v6"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM2 12h20M5 11V5a2.5 2.5 0 0 1 5 0M8 6h4M7 21v1m10-1v1"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M7 14h10v-2a2.5 2.5 0 0 1 5 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2.5 2.5 0 0 1 5 0Zm-2 5v2m14-2v2"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2 9l10 5 10-5L12 4ZM2 13l10 5 10-5M2 17l10 5 10-5M7 6.5l10 5m0-5-10 5"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19h5v-5h5V9h5V4h5"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12M2 17v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4H2Zm2 0v3m16-3v3M6 11V8h5v3m2 0V8h5v3"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V4h7v17M11 8h9v13M2 4h11m-2 3h11M6.5 7H9v4H6.5ZM14 10h3v2h-3Zm0 11v-6h3v6M6.5 14H9v4H6.5Z"/></svg>'];
 const press=(id,on)=>$(id).setAttribute('aria-pressed',String(!!on));
 function toast(s,ms=1900){
