@@ -1,0 +1,10 @@
+# Plain static site: a single self-contained HTML file, no framework or build step.
+[build]
+  publish = "."
+  command = ""
+
+# The repository has no index.html, so serve the showroom page at the site root.
+[[redirects]]
+  from = "/"
+  to = "/DS-Sanitary-3D-Showroom.html"
+  status = 200
