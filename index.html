@@ -339,6 +339,21 @@ h1{font-size:clamp(27px,2.3vw,38px);letter-spacing:-.055em;font-weight:700;line-
 #showcase #scenes{display:flex;grid-template-columns:none;overflow-x:auto;scroll-snap-type:none;scroll-behavior:auto;scrollbar-width:thin}
 #showcase #scenes button{flex:0 0 clamp(190px,23vw,280px);width:auto}
 @media(max-width:740px){#showcase #scenes button{flex-basis:153px}}
+
+/* DS guided house tour: scoped additions, regular designer unchanged. */
+#dsTourLaunch{margin-left:auto;min-height:35px;padding:7px 12px;border:1px solid #dbe5ef;border-radius:9px;background:#fff;color:#08385f;font-size:12px;white-space:nowrap}
+#dsTourLaunch:hover{background:#edf3fa}#dsTourLaunch svg{color:#d9791b;width:17px;height:17px}
+#dsTourPanel{position:absolute;z-index:2;right:12px;top:58px;width:min(245px,calc(100% - 24px));background:#fffffff7;border:1px solid #dbe3ec;border-radius:12px;padding:10px;box-shadow:0 4px 24px #0b2d4d1a;color:#102f4c}
+#dsTourPanel .ds-tour-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:#0b345d}
+#dsTourPanel .ds-tour-title button{width:28px;height:28px;border-radius:7px;font-size:19px}
+#dsTourPanel .ds-tour-stop{font-size:16px;letter-spacing:-.025em;font-weight:700;margin:5px 0}
+#dsTourPanel .ds-tour-row{display:flex;gap:6px;margin-top:6px}
+#dsTourPanel .ds-tour-row button{flex:1;min-height:34px;border-radius:8px;background:#edf3fa;color:#103c64;padding:5px;font-size:12px}
+#dsTourPanel .ds-tour-row button.ds-tour-primary{background:#0a365e;color:#fff}
+#dsTourPanel .ds-tour-row button:hover{box-shadow:inset 0 0 0 1px #9ab4cc}
+#dsTourPanel .ds-tour-hint{font-size:11px;line-height:1.35;color:#596e82;margin-top:6px}
+#custom.ds-walk-camera #camButtons{display:none}
+@media(max-width:740px){#dsTourLaunch{font-size:11px;padding:6px 8px;min-height:30px}#dsTourPanel{right:8px;top:46px;width:min(214px,calc(100% - 16px));padding:7px}#dsTourPanel .ds-tour-stop{font-size:13px}#dsTourPanel .ds-tour-row button{min-height:29px;font-size:11px}#dsTourPanel .ds-tour-hint{font-size:10px}}
 </style>
 <!--
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
@@ -1800,6 +1815,14 @@ function scene(){
  return sceneCache[key]
 }
 function camera(w,h,preview=null){
+ // Walk camera is opt-in and used only by the mixed room designer.
+ if(p.mode===4&&p.walk&&preview&&p.theme!==7&&p.theme!==4){
+  const {yaw,pitch,z}=p.walk,sa=Math.sin(yaw),ca=Math.cos(yaw),sb=Math.sin(pitch),cb=Math.cos(pitch);
+  const right=[ca,0,-sa],up=[-sa*sb,cb,-ca*sb],back=[sa*cb,sb,ca*cb];
+  const eye=[0,10,z],focal=Math.min(w*.73,h*.89),D=20;
+  const basis=[right[0],up[0],back[0],right[1],up[1],back[1],right[2],up[2],back[2]];
+  return {w,h,focal,eye,theme:p.theme,skin:skin(),macro:false,proj:[2*focal/w,2*focal/h,0,0],basis,back,right,up,D,target:sub(eye,mul(back,D)),data:preview,items:preview.tiles,mode:4,params:[p.gloss,p.depth,p.sweep,4],showDecor:p.decor,count:p.decor?preview.count:preview.wallEnd};
+ }
  const {yaw,pitch,mode,id}=p,sa=Math.sin(yaw),ca=Math.cos(yaw),sb=Math.sin(pitch),cb=Math.cos(pitch);
  const right=[ca,0,-sa],up=[-sa*sb,cb,-ca*sb],back=[sa*cb,sb,ca*cb];
  const dim=sizeOf(mode,id),data=preview||scene();
@@ -1915,6 +1938,20 @@ const initial=(idx)=>({
  wrap:idx===2||idx===7,zone:defaultZone[idx]
 });
 function makeMixer(){
+ let tourSource=null,tourModel=null;
+ // Close the original open-backed room only in alternate walkthrough geometry.
+ function withTourWall(model){
+  if(tourSource===model)return tourModel;
+  const at=model.wallEnd*12;
+  const wall=new Float32Array(72);
+  const corners=[[-24,0,40],[-24,20,40],[24,20,40],[24,0,40]];
+  const uv=[[0,0],[0,1],[1,1],[1,0]];
+  [0,1,2,0,2,3].forEach((k,i)=>wall.set([...corners[k],0,0,-1,...uv[k],8,48,20,0],i*12));
+  const buffer=new Float32Array(model.buffer.length+wall.length);
+  buffer.set(model.buffer.subarray(0,at));buffer.set(wall,at);buffer.set(model.buffer.subarray(at),at+wall.length);
+  const parts=model.parts.map((part,i)=>i===model.parts.length-1?{...part,count:part.count+6}:part);
+  tourSource=model;return tourModel={...model,buffer,parts,count:model.count+6,wallEnd:model.wallEnd+6};
+ }
  let cache={},former='',roomShell=null,holder=null,model=null;
  const tree=new Map();
  function spec(page){
@@ -1954,6 +1991,7 @@ function makeMixer(){
  }
  function view(w,h,control){
   Object.assign(holder.p,control,{theme:model.theme,mode:4});
+  if(control.walk&&model.theme!==7&&model.theme!==4)return holder.camera(w,h,withTourWall(model));
   return holder.camera(w,h,model)
  }
  return {buildMix,view,hit:(...args)=>holder.intersect(...args)}
@@ -2233,10 +2271,66 @@ const panel=$('custom'),sel=$('roomChoice'),picker=$('samples'),stage=$('designv
 const lights=[],engine=makeMixer();
 const pics=new Map(),lamps=new Map(),saved=sceneLabels.map((_,t)=>initial(t)),hist=sceneLabels.map(()=>[]);
 const p={yaw:.087,pitch:.205,angle:0,zoom:1,dx:0,dy:0,sweep:-.36,track:0,gloss:.82,depth:1.1,skin:0,decor:true};
+ p.walk=null;
 const chosen=()=>saved[t],displayed=()=>orig?initial(t):chosen();
 let t=1,orig=false,ready=false,frozen=false,open=false,slow=false,busy=false,pending=0,request=0,last=null,canvas=$('mixed'),renderer=null,notice=0,wait=0,focus=false;
 const ids=new Map(DATA.map((r,i)=>[r.data.page,i]));
 const feature={floor:'Floor',wall:'Wall',steps:'Steps'};
+
+ // The tour links independent showcase rooms, not a measured house floor plan.
+ const tourStops=[
+  {room:7,pose:0,name:'Street view'},
+  {room:7,pose:1,name:'Front entrance'},
+  {room:3,name:'Living hall'},
+  {room:0,name:'Kitchen'},
+  {room:1,name:'Pooja room'},
+  {room:2,name:'Bathroom'},
+  {room:6,name:'Bedroom'},
+  {room:5,name:'Foyer & stairs'},
+  {room:4,pose:0,name:'Parking'}
+ ];
+ let walkMode=false,tourSwitch=false,tourIndex=0;
+ const tourLaunch=node('button','');
+ tourLaunch.id='dsTourLaunch';tourLaunch.type='button';
+ tourLaunch.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/><path d="M5 5h3"/></svg>360° house tour';
+ $('showcase').querySelector('h2').append(tourLaunch);
+ const tourPanel=node('section','');
+ tourPanel.id='dsTourPanel';tourPanel.hidden=true;tourPanel.setAttribute('aria-label','Guided house tour');
+ tourPanel.innerHTML='<div class="ds-tour-title"><span>HOUSE WALKTHROUGH · <span id="dsTourCount"></span></span><button type="button" id="dsTourExit" title="Exit walkthrough" aria-label="Exit walkthrough">×</button></div><div class="ds-tour-stop" id="dsTourName" aria-live="polite"></div><div class="ds-tour-row"><button type="button" id="dsTourPrev">‹ Previous</button><button type="button" class="ds-tour-primary" id="dsTourNext">Next ›</button></div><div id="dsTourLook"><div class="ds-tour-row"><button type="button" id="dsTourLeft" aria-label="Turn left 45 degrees">↶ Left</button><button type="button" id="dsTourRight" aria-label="Turn right 45 degrees">Right ↷</button><button type="button" id="dsTourStep">Closer</button></div></div><div class="ds-tour-hint" id="dsTourHint"></div>';
+ stage.append(tourPanel);
+ function updateTour(){
+  tourPanel.hidden=!walkMode;
+  panel.classList.toggle('ds-walk-camera',walkMode&&!!p.walk);
+  if(!walkMode)return;
+  $('dsTourCount').textContent=(tourIndex+1)+' / '+tourStops.length;
+  $('dsTourName').textContent=tourStops[tourIndex].name;
+  $('dsTourPrev').disabled=tourIndex===0;
+  $('dsTourNext').textContent=tourIndex===tourStops.length-1?'Finish':'Next ›';
+  $('dsTourLook').hidden=!p.walk;
+  if(p.walk)$('dsTourStep').textContent=p.walk.z===35?'Closer':'Step back';
+  $('dsTourHint').textContent=p.walk?'Drag or turn to look 360°. Switch rooms with Next.':slow?'Guided views (software rendering).':'Explore the existing view; Next moves to the next stop.';
+ }
+ function endTour(reset=true){
+  if(!walkMode)return;
+  walkMode=false;p.walk=null;updateTour();
+  if(reset&&open)pose(0);
+ }
+ function goTour(index){
+  if(busy||index<0||index>=tourStops.length)return;
+  const stop=tourStops[index];walkMode=true;tourIndex=index;p.walk=null;
+  tourSwitch=true;
+  try{showRoom(stop.room)}finally{tourSwitch=false}
+  pose(stop.pose??0);
+  if(stop.room!==7&&stop.room!==4&&!slow)p.walk={yaw:0,pitch:0,z:35};
+  updateTour();queue();
+ }
+ tourLaunch.onclick=()=>{goTour(0);if(walkMode)$('dsTourNext').focus({preventScroll:true})};
+ $('dsTourExit').onclick=()=>endTour();
+ $('dsTourPrev').onclick=()=>goTour(tourIndex-1);
+ $('dsTourNext').onclick=()=>{if(tourIndex===tourStops.length-1)endTour();else goTour(tourIndex+1)};
+ $('dsTourLeft').onclick=()=>{if(p.walk){p.walk.yaw-=PI/4;queue()}};
+ $('dsTourRight').onclick=()=>{if(p.walk){p.walk.yaw+=PI/4;queue()}};
+ $('dsTourStep').onclick=()=>{if(p.walk){p.walk.z=p.walk.z===35?30:35;updateTour();queue()}};
 const screens=['<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15a5 5 0 0 1 1-10 6.7 6.7 0 0 1 12 0 5 5 0 0 1 1 10v6H5Zm1 2h12"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 20V10h14v10M3 10l5-4h8l5 4M9 6l3-4 3 4M9 20v-6l3-2 3 2v6"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM2 12h20M5 11V5a2.5 2.5 0 0 1 5 0M8 6h4M7 21v1m10-1v1"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M7 14h10v-2a2.5 2.5 0 0 1 5 0v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2.5 2.5 0 0 1 5 0Zm-2 5v2m14-2v2"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2 9l10 5 10-5L12 4ZM2 13l10 5 10-5M2 17l10 5 10-5M7 6.5l10 5m0-5-10 5"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19h5v-5h5V9h5V4h5"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12M2 17v-4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4H2Zm2 0v3m16-3v3M6 11V8h5v3m2 0V8h5v3"/></svg>','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V4h7v17M11 8h9v13M2 4h11m-2 3h11M6.5 7H9v4H6.5ZM14 10h3v2h-3Zm0 11v-6h3v6M6.5 14H9v4H6.5Z"/></svg>'];
 const press=(id,on)=>$(id).setAttribute('aria-pressed',String(!!on));
 function toast(s,ms=1900){
@@ -2267,6 +2361,7 @@ function init(){
  }catch{fallback()}
 }
 function move(deltaX,deltaY){
+ if(p.walk){p.walk.yaw=(p.walk.yaw+deltaX*TAU)%(TAU);p.walk.pitch=clamp(p.walk.pitch-deltaY*PI,-1.15,1.15);queue();return}
  if(p.zoom>1.01){p.dx+=deltaX;p.dy+=deltaY;limitPan()}
  else{p.yaw=clamp(p.yaw+1.33*deltaX,t===7?-.63:-.51,t===7 ? .63:.51);p.pitch=clamp(p.pitch-.91*deltaY,-.045,.625)}
  queue()
@@ -2295,6 +2390,7 @@ function paint(){
  const scale=Math.min(quality,Math.sqrt((slow?1020000:drag?1370000:4920000)/(w*h)),renderer.max/Math.max(w,h));
  const a=Math.round(w*scale),b=Math.round(h*scale);
  if(canvas.width!==a||canvas.height!==b){canvas.width=a;canvas.height=b}
+ if(slow&&p.walk){p.walk=null;updateTour()}
  last=engine.view(a,b,p);
  try{renderer.draw(last)}
  catch(e){if(!slow){fallback();queue()}else throw e}
@@ -2403,6 +2499,7 @@ function full(next){
 function showRoom(next,forcedPage,placement=0){
  if(!Number.isInteger(next)||next<0||next>7)return;
  if(busy)return;
+ if(walkMode&&!tourSwitch)endTour(false);
  const changed=t!==next||!open;
  t=next;
  panel.classList.toggle('outdoor',t===7);
@@ -2429,6 +2526,7 @@ function showRoom(next,forcedPage,placement=0){
  refresh(true);apply()
 }
 function close(){
+ endTour(false);
  open=false;pending++;ready=false;last=null;full(false);
  panel.hidden=true;$('home').inert=false;document.body.style.overflow='';clearTimeout(wait);
  document.title='D.S. Sanitary · 3D tile showroom'
@@ -2490,6 +2588,8 @@ stage.addEventListener('wheel',ev=>{if(ev.target!==canvas)return;ev.preventDefau
 document.addEventListener('keydown',ev=>{
  if(!open||frozen||ev.target.tagName==='INPUT'||ev.target.tagName==='SELECT')return;
  const key=ev.key.toLowerCase();
+ if(walkMode&&key==='escape'){endTour();ev.preventDefault();return}
+ if(p.walk&&['+','=','-'].includes(key)){ev.preventDefault();return}
  if(key==='escape'){if(focus)full(false);else close()}
  else if(key==='+'||key==='=')zoom(p.zoom*1.25);
  else if(key==='-')zoom(p.zoom/1.25);

@@ -1,0 +1,39 @@
+name: Apply house walkthrough on feature branch
+on:
+  push:
+    branches:
+      - feature/360-house-walkthrough
+    paths:
+      - .github/workflows/apply-house-walkthrough.yml
+      - tools/apply-house-walkthrough.mjs
+permissions:
+  contents: write
+concurrency:
+  group: house-walkthrough-feature
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/feature/360-house-walkthrough'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/apply-house-walkthrough.mjs --check
+      - run: node tools/apply-house-walkthrough.mjs
+      - name: Commit only the generated catalogue on the feature branch
+        shell: bash
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "Already applied"
+            exit 0
+          fi
+          git diff --numstat -- index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Integrate guided walkthrough with original showroom renderer"
+          git push origin HEAD:refs/heads/feature/360-house-walkthrough
