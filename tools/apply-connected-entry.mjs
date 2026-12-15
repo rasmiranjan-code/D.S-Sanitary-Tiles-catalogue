@@ -116,25 +116,30 @@ const edits=[
 const target=fileURLToPath(new URL('../index.html',import.meta.url));
 const original=readFileSync(target,'utf8');
 if(original.includes('function connectedEntry(){')){console.log('Connected entry already applied.');process.exit(0);}
-let source=original;
+const marker='\nconst len=a=>Math.hypot(...a);\nfunction interior(face,vtx,t){';
+const boundary=original.indexOf(marker);
+if(boundary<0||original.indexOf(marker,boundary+marker.length)>=0)throw Error('Live renderer boundary missing or ambiguous');
+const untouched=original.slice(0,boundary);
+let source=original.slice(boundary);
 for(const [before,after] of edits){
  const i=source.indexOf(before);
  if(i<0||source.indexOf(before,i+before.length)>=0)throw Error('Missing or ambiguous anchor: '+before.slice(0,130));
  source=source.slice(0,i)+after+source.slice(i+before.length);
 }
-const start=source.indexOf("<script>\n(()=>{'use strict';");
-const end=source.lastIndexOf('</script>');
+const full=untouched+source;
+const start=full.indexOf("<script>\n(()=>{'use strict';");
+const end=full.lastIndexOf('</script>');
 if(start<0||end<=start)throw Error('Main script boundary missing');
-new Script(source.slice(start+8,end),{filename:'index.html'});
+new Script(full.slice(start+8,end),{filename:'index.html'});
 let restored=source;
 for(const [before,after] of edits.slice().reverse()){
  const i=restored.indexOf(after);
  if(i<0||restored.indexOf(after,i+after.length)>=0)throw Error('Could not reverse edit: '+before.slice(0,100));
  restored=restored.slice(0,i)+before+restored.slice(i+after.length);
 }
-if(restored!==original)throw Error('Original catalogue verification failed');
+if(untouched+restored!==original)throw Error('Original catalogue verification failed');
 if(process.argv.includes('--check')){console.log('All anchors, syntax and reversible preservation checks passed.');process.exit(0);}
 const tmp=target+'.connected.tmp';
 if(existsSync(tmp))throw Error('Temporary file exists.');
-writeFileSync(tmp,source,{encoding:'utf8',flag:'wx'});renameSync(tmp,target);
+writeFileSync(tmp,full,{encoding:'utf8',flag:'wx'});renameSync(tmp,target);
 console.log('Connected entry integrated into original renderer.');
