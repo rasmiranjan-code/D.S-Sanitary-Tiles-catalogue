@@ -1,0 +1,32 @@
+name: Verify and integrate connected entrance hall
+on:
+  push:
+    branches: [feature/connected-entry-hall]
+    paths:
+      - .github/workflows/apply-connected-entry.yml
+      - tools/apply-connected-entry.mjs
+permissions:
+  contents: write
+concurrency:
+  group: connected-entry-feature
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/feature/connected-entry-hall'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/apply-connected-entry.mjs --check
+      - run: node tools/apply-connected-entry.mjs
+      - name: Commit verified catalogue only to feature branch
+        run: |
+          if git diff --quiet -- index.html; then exit 0; fi
+          git diff --stat -- index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- index.html
+          git commit -m "Integrate connected entrance hall into original renderer"
+          git push origin HEAD:refs/heads/feature/connected-entry-hall
