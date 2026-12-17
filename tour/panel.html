@@ -72,7 +72,7 @@
      <button id="hfRestore">Restore furniture</button>
     </div>
     <div id="hfWalls" hidden>
-     <label>Layout<select id="hfPattern"><option value="plain">Full tile</option><option value="stripe">Decorative strip</option><option value="mix">Two tiles + border</option><option value="half">Tile + paint</option><option value="paint">Paint only</option></select></label>
+     <label>Layout<select id="hfPattern"><option id="hfSetMode" value="set">Full set</option><option value="plain">Single tile</option><option value="stripe">Decorative strip</option><option value="mix">Two tiles + border</option><option value="half">Tile + paint</option><option value="paint">Paint only</option></select></label>
      <label id="hfBandRow">Split height <input id="hfBand" type="range" min=".45" max="2.1" step=".05"></label>
      <label id="hfThickRow">Border width <input id="hfThick" type="range" min=".05" max=".35" step=".025"></label>
      <label id="hfPaintRow">Wall paint <input id="hfPaint" type="color"></label>
@@ -82,6 +82,7 @@
      <div id="hfZones"></div>
      <div id="hfSelection"><img alt="" id="hfThumb"><div><b id="hfCode"></b><p id="hfFinish"></p></div><button id="hfInspect" data-icon="zoom" title="Inspect tile in 3D" aria-label="Inspect tile in 3D"></button></div>
      <div id="hfFaces"></div>
+     <p id="hfSetInfo" role="status" hidden></p>
      <label id="hfRotateRow"><input type="checkbox" id="hfTurn"> Rotate floor layout 90°</label>
      <label class="hfsearch"><i data-icon="search"></i><input id="hfFilter" placeholder="Search tiles or finishes" aria-label="Search tiles or finishes"><span id="hfCount"></span></label>
      <div id="hfTiles"></div>

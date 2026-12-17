@@ -164,4 +164,11 @@
  #showcase #dsTourLaunch{font-size:0;width:36px;min-height:34px}#showcase h2{justify-content:space-between}#hfStart{margin-left:0}#showcase #dsTourLaunch svg{width:17px}
 }
 @media(max-width:375px){#hf .hfmode button{padding:0 5px;font-size:11px}#hfBack{min-width:23px}}
-@media(max-height:525px){#hfRoute{bottom:22px}#hfHints,#hfMap{display:none}#hfCamera button{height:31px}#hfPad{transform:scale(.77);transform-origin:bottom left}}
+@media(max-height:525px){#hfRoute{bottom:22px}#hfHints,#hfMap{display:none}#hfCamera button{height:31px}#hfPad{transform:scale(.77);transform-origin:bottom left}}#hfTiles button{position:relative}
+#hfTiles .hfBadge{position:absolute;top:8px;left:8px;background:#082f51ee;color:white;border-radius:5px;font-size:10px;padding:3px 6px}
+#hfFaces:empty{display:none}
+#hfFaces button{white-space:nowrap;min-height:31px;padding:5px 8px}
+#hfFaces .hfAll{flex-basis:100%;border-color:#d8e4ed;background:#f3f7fa}
+#hfFaces .hfAll[aria-pressed=true]{background:#09365d;color:#fff}
+#hfFaces .hfAll[aria-pressed=true]::before{content:"✓";color:#ffbc6e}
+#hfSetInfo{font-size:12px;line-height:1.4;color:#235d4c;margin:4px 0 12px}

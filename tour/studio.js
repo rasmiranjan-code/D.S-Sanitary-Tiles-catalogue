@@ -32,16 +32,11 @@ let returnToRoom=false;
 walkFromRoom.onclick=()=>{
  if(busy)return;
  const id=['kitchen','shrine','bath','hall','garage','stairs','bedroom','street'][t],entry=displayed();
- if(id==='stairs'){decor.stairs.steps=entry.steps;decor.hall.floor=entry.floor;decor.hall.wall=entry.wall}
- else{
-  const target=decor[id];
-  target.floor=entry.floor;
-  if(entry.wall){
-   target.wall=entry.wall;target.wallFace=0;target.style='plain';
-   const wall=pageList.get(entry.wall);
-   if(wall.faces.length>1){target.accent=entry.wall;target.accentFace=1;target.style='stripe'}
-  }
- }
+ const target=id==='stairs'?decor.hall:decor[id];
+ if(id==='stairs')decor.stairs.steps=entry.steps;
+ // Preserve a deliberate floor override when importing an existing design.
+ if(entry.wall)choosePrint(target,'wall',entry.wall,false);
+ choosePrint(target,'floor',entry.floor,false);
  close();returnToRoom=true;openStudio(id)
 };
 tourLaunch.insertAdjacentHTML('beforebegin','<button id="hfStart">'+glyph('walk')+'360° House Walkthrough</button><button id="hfPhotoStart">'+glyph('photo')+'My photo</button>');
@@ -80,6 +75,24 @@ function visibleTiles(){
  if(slot==='floor')return DATA.filter(({data:d})=>outside.has(room)?[5,6].includes(d.group):[1,2,3,4,5,6,8].includes(d.group));
  return DATA.filter(({data:d})=>slot==='steps'?d.group===7:d.group<=2)
 }
+function usePrint(page,whole=false){
+ const d=chosenRoom();
+ // A specific band in an explicit mix remains independently editable.
+ const manual=tab==='walls'&&['mix','stripe','half'].includes(d.style)&&!whole;
+ let applied;
+ if(manual){
+  d[slot]=page;
+  d[slot+'Face']=slot==='accent'&&pageList.get(page).faces.length>1?1:0;
+  applied={[slot]:page}
+ }else applied=choosePrint(d,slot,page,!outside.has(room));
+ if(mode==='photo'){
+  photo.original=false;
+  if('wall' in applied)photo.on.wall=true;
+  if('floor' in applied)photo.on.floor=true;
+  photo.on[photo.slot]=true
+ }
+ refreshStudio();rebuild()
+}
 function listTiles(){
  const q=$('hfFilter').value.trim().toLowerCase(),bucket=$('hfTiles'),d=chosenRoom();
  const rows=visibleTiles().filter(({data:m})=>(m.code+' '+m.finish+' '+m.size+' '+m.series).toLowerCase().includes(q));
@@ -90,13 +103,11 @@ function listTiles(){
    const b=node('button',''),img=new Image(),caption=node('b','');
    img.src=row.thumb;img.alt='';img.loading='lazy';b.dataset.no=row.data.page;
    caption.textContent=row.data.code;b.title=caption.textContent+' · '+row.data.finish+' · '+row.data.size;b.append(img,caption);
-   b.onclick=()=>{
-    const opt=chosenRoom();opt[slot]=row.data.page;
-    if(slot!=='steps')opt[slot+'Face']=slot==='accent'&&row.data.faces.length>1?1:0;
-    if(slot==='wall'&&opt.style==='paint')opt.style='plain';
-    if(mode==='photo'){photo.on[photo.slot]=true;photo.original=false}
-    refreshStudio();rebuild();
-   };bucket.append(b)
+   if(isTileSet(row.data)||row.data.group===7){
+    const badge=node('span','hfBadge');badge.textContent='Set';b.append(badge);
+    b.title+=' · '+row.data.faces.length+' prints'+(row.data.pair&&!outside.has(room)?' + matching floor':'')
+   }
+   b.onclick=()=>usePrint(row.data.page);bucket.append(b)
   });
   if(!rows.length)bucket.textContent='No matching tiles.'
  }
@@ -139,8 +150,9 @@ function refreshStudio(){
   return
  }
  if(tab==='walls'){
+  $('hfSetMode').disabled=!isTileSet(pageList.get(d.wall));
   $('hfPattern').value=d.style;$('hfPaint').value=d.paint;$('hfBand').value=d.band;$('hfThick').value=d.thick;
-  hide('hfBandRow',['paint','plain'].includes(d.style));hide('hfThickRow',d.style!=='mix');
+  hide('hfBandRow',['paint','plain','set'].includes(d.style));hide('hfThickRow',d.style!=='mix');
   hide('hfPaintRow',!['paint','half'].includes(d.style));hide('hfColors',$('hfPaintRow').hidden);
   for(const b of $('hfColors').children)mark(b,b.dataset.color===d.paint);
  }
@@ -158,10 +170,26 @@ function refreshStudio(){
  $('hfThumb').src=row.thumb;
  set('hfCode',m.code);set('hfFinish',m.finish+' · '+m.size);
  $('hfFaces').replaceChildren();
+ const all=fullSet(d,slot),canUseSet=isTileSet(m)&&['wall','floor'].includes(slot);
+ const paired=!!m.pair&&d.floor===m.pair&&!outside.has(room);
+ if(canUseSet){
+  const full=node('button','hfAll');full.textContent='Full set';mark(full,all);
+  full.onclick=()=>usePrint(m.page,true);$('hfFaces').append(full)
+ }
+ const info=slot==='steps'?'Step and riser applied together.':all?
+   m.faces.length+' prints applied'+(paired?'  ·  '+pageList.get(m.pair).code+' floor':''):
+   canUseSet?'Choose Full set to restore all prints.':
+   m.companion&&fullSet(d,'wall')&&pageList.get(d.wall).pair===m.page?'Paired with '+pageList.get(d.wall).code:'';
+ set('hfSetInfo',info);hide('hfSetInfo',!info);
  if(m.faces.length>1&&slot!=='steps'){
   m.faces.forEach((f,i)=>{
-   const b=node('button','');b.textContent=f.name;mark(b,i===(d[slot+'Face']||0));
-   b.onclick=()=>{d[slot+'Face']=i;refreshStudio();rebuild()};$('hfFaces').append(b)
+   const b=node('button','');b.textContent=f.name;mark(b,!all&&i===(d[slot+'Face']||0));
+   b.onclick=()=>{
+    if(slot==='wall'&&d.style==='set')d.style='plain';
+    if(slot==='floor')d.floorSet=false;
+    if(isPhoto){photo.original=false;photo.on[photo.slot]=true}
+    d[slot+'Face']=i;refreshStudio();rebuild()
+   };$('hfFaces').append(b)
   })
  }
  hide('hfRotateRow',slot!=='floor');$('hfTurn').checked=d.turn;
@@ -325,7 +353,11 @@ for(const b of $('hfTabs').children)b.onclick=()=>{
  if(mode==='photo'&&tab==='walls'){photo.on.wall=true;photo.original=false;photo.slot='wall';previewPhoto()}
  refreshStudio();$('hfBody').scrollTop=0
 };
-$('hfPattern').onchange=e=>{chosenRoom().style=e.target.value;slot='wall';refreshStudio();rebuild()};
+$('hfPattern').onchange=e=>{
+ slot='wall';
+ if(e.target.value==='set')return usePrint(chosenRoom().wall,true);
+ chosenRoom().style=e.target.value;refreshStudio();rebuild()
+};
 $('hfTurn').onchange=e=>{chosenRoom().turn=e.target.checked;rebuild()};
 for(let k of ['Band','Paint','Thick','Dx','Dz','Rot','Fabric']){
  const item=$('hf'+k);item.oninput=()=>{

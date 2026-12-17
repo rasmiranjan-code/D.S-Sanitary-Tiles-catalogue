@@ -15,8 +15,8 @@ assert.equal(rows.length,84);
 const pageList=new Map(rows.map(r=>[r.data.page,r.data]));
 const brush={resetTransform(){},fillRect(){},save(){},restore(){},translate(){},scale(){},createRadialGradient(){return {addColorStop(){}}}};
 const document={createElement:()=>({getContext:()=>brush})};
-const script=html.slice(start,end)+'\n'+['plan.js','world.js','photo.js'].map(read).join('\n')+
- '\nworld();({areas,where,walkBy,resetCamera,canMove,cam:()=>cam,H,batches,layers,transformFor,regular})';
+const script=html.slice(start,end)+'\n'+['sets.js','plan.js','world.js','photo.js'].map(read).join('\n')+
+ '\nworld();({areas,where,walkBy,resetCamera,canMove,cam:()=>cam,H,batches,layers,transformFor,regular,choosePrint,fullSet,applyRoomSet,setGrid,isTileSet,defaults,decor,world,getScene:()=>({layers,batches})})';
 const ctx=runInNewContext(script,{pageList,document});
 test('every destination opens in free space with valid triangle buffers',()=>{
  for(const id of Object.keys(ctx.areas)){
@@ -73,4 +73,56 @@ test('perspective corner mapping and crossed-corner protection',()=>{
   assert.ok(Math.abs((a*x+b*y+c)/w-+(i===1||i===2))<1e-8);
   assert.ok(Math.abs((d*x+e*y+f)/w-+(i>1))<1e-8)
  });
+});
+test('all catalogue sets use every face and leave ordinary prints independent',()=>{
+ const sets=rows.map(r=>r.data).filter(ctx.isTileSet);
+ assert.equal(sets.length,23);
+ for(const item of sets){
+  const wall=item.group===0,key=wall?'wall':'floor',s=ctx.defaults('custom');
+  ctx.choosePrint(s,key,item.page);
+  assert.ok(ctx.fullSet(s,key),item.code);
+  const grid=ctx.setGrid(item.page,48,20,3,2);
+  const used=Array.from(new Set(grid.ids)).sort();
+  assert.deepEqual(used,item.faces.map((_,i)=>i),item.code);
+  if(wall)assert.equal(s.floor,item.pair||42);
+  ctx.choosePrint(s,key,wall?15:42);
+  assert.ok(!ctx.fullSet(s,key))
+ }
+});
+test('paired selection and undo are atomic, preserve variants, and skip outdoor driveways',()=>{
+ const walls=rows.map(q=>q.data).filter(m=>m.pair);
+ assert.equal(walls.length,10);
+ for(const wall of walls){
+  const state={floor:43,wall:22},history=[];
+  const save=()=>history.push({...state});
+  assert.ok(ctx.applyRoomSet(state,'wall',wall.page,2,save));
+  assert.deepEqual(state,{floor:wall.pair,wall:wall.page});
+  ctx.applyRoomSet(state,'floor',wall.pair,2,save);
+  assert.equal(state.wall,wall.page);
+  assert.equal(history.length,1);
+  Object.assign(state,history.pop());
+  assert.deepEqual(state,{floor:43,wall:22});
+  assert.equal(ctx.applyRoomSet(state,'wall',wall.page,7,save),false);
+  ctx.choosePrint(state,'wall',wall.page,false);
+  assert.equal(state.floor,43);
+  ctx.choosePrint(state,'floor',wall.pair);
+  assert.equal(state.wall,wall.page)
+ }
+});
+test('3D surfaces contain the actual material layers for both highlights, floors, parking and steps',()=>{
+ const {decor}=ctx;
+ ctx.choosePrint(decor.hall,'wall',3);ctx.choosePrint(decor.garage,'floor',58);
+ ctx.choosePrint(decor.gallery,'floor',34);ctx.world();
+ const {layers,batches}=ctx.getScene();
+ function prints(id){
+  const set=new Set();
+  for(const batch of batches.filter(b=>b.zone===id)){
+   for(let k=9;k<batch.mesh.length;k+=12)if(batch.mesh[k]>=40)set.add(layers[batch.mesh[k]-40].name)
+  }
+  return set
+ }
+ for(const [room,page,count] of [['hall',3,3],['hall',208,1],['kitchen',116,4],['garage',58,2],['gallery',34,4],['stairs',63,2],['bath',112,3],['bath',212,1]]){
+  const names=prints(room);
+  for(let i=0;i<count;i++)assert.ok(names.has(page+'-'+i),room+' missing '+page+'-'+i)
+ }
 });

@@ -53,10 +53,35 @@ function world(){
  }
  function floor(id,x1,x2,z1,z2,y=H*level){
   const [u,v]=dimension(id,'floor');
+  if(fullSet(decor[id],'floor')){
+   const page=decor[id].floor,grid=setGrid(page,x2-x1,z2-z1,u,v);
+   for(let j=0;j<grid.rows;j++)for(let i=0;i<grid.cols;i++){
+    const x=x1+i*u,z=z1+j*v,r=Math.min(x+u,x2),b=Math.min(z+v,z2);
+    const piece=grid.ids[j*grid.cols+i];
+    face([x,y,z],[r,y,z],[r,y,b],[x,y,b],Y,layer(id,'floor',piece),[decor[id].turn?1:0,0,0],[0,0,(r-x)/u,(b-z)/v]);
+   }
+   return
+  }
   face([x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2],Y,layer(id,'floor'),[decor[id].turn?1:0,0,0],[x1/u,z1/v,x2/u,z2/v])
  }
- function panel(id,x,z,dx,dz,h,base,n,offset=0){
+ function panel(id,x,z,dx,dz,h,base,n,offset=0,total=Math.hypot(dx,dz)){
   const length=Math.hypot(dx,dz);
+  if(fullSet(decor[id],'wall')){
+   const [u,v]=dimension(id,'wall'),grid=setGrid(decor[id].wall,total,h,u,v);
+   const flip=n[2]<0||n[0]>0;
+   const point=(along,up)=>[x+along*dx/length,base+up,z+along*dz/length];
+   for(let j=0;j<grid.rows;j++){
+    const bottom=j*v,top=Math.min(bottom+v,h);
+    for(let i=Math.floor(offset/u);i<grid.cols&&i*u<offset+length-1e-7;i++){
+     const l=Math.max(0,i*u-offset),r=Math.min(length,(i+1)*u-offset);
+     if(r<=l)continue;
+     const piece=grid.ids[j*grid.cols+i],left=(offset+l)/u-i,right=(offset+r)/u-i;
+     face(point(l,top),point(r,top),point(r,bottom),point(l,bottom),n,layer(id,'wall',piece),
+      [0,0,0],[flip?1-left:left,1-(top-bottom)/v,flip?1-right:right,1])
+    }
+   }
+   return
+  }
   for(const [lo,hi,k] of wallBands(id,h)){
    if(hi<=lo)continue;
    const plain=k==='paint',[u,v]=plain?[1,1]:dimension(id,k);
@@ -93,8 +118,8 @@ function world(){
     for(const sign of [-1,1]){
      const id=sign<0?neg:pos;if(!id)continue;
      const k=at+sign*.275;
-     if(alongX)panel(id,s,k,len,0,height,base,[0,0,sign],s-a);
-     else panel(id,k,s,0,len,height,base,[sign,0,0],s-a);
+     if(alongX)panel(id,s,k,len,0,height,base,[0,0,sign],s-a,b-a);
+     else panel(id,k,s,0,len,height,base,[sign,0,0],s-a,b-a);
      beam(c,.25,len,.5,.13,0x968370,12,sign*.34);
     }
     soft(alongX?c:at,alongX?at:c,alongX?len*.74:2.4,alongX?2.4:len*.74,.37);

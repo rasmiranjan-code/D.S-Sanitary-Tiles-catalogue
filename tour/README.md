@@ -11,6 +11,12 @@ Open the repository’s **index.html** in a current WebGL 2 browser. The app wor
 - **My room** uses independent dimensions in feet and keeps the architectural walkthrough intact. Use **My photo** to load a local photo, select Wall or Floor and drag the four corners to fit each plane. Toggle the original to compare. The photo stays in browser memory. Switch between day and night lighting with the sun or moon button.
 - **Save view** saves a PNG. The camera renders at 3840 × 2160. Photo overlays use the source dimensions up to 2304 pixels on the long side. The 3D surface detail and photo perspective are simulations. Check physical samples and measurements before ordering.
 
+### Applying a tile set
+
+Choose a set in **Tiles**. The wall uses all its catalogue prints in one layout, including both highlights when present. Indoor sets with a linked floor apply that floor automatically. Other sets keep your floor. You can still pick a different floor afterwards. To use just one print, select its name below **Full set**. Click **Full set** again to restore the layout and its matching floor. For an independent accent or border, use **Wall design**.
+
+In **My photo**, a paired set also enables the floor plane. Adjust each surface using the four orange handles. In the original Room Designer, one undo restores both previous surfaces together.
+
 ## Development
 
 Edit this directory and run the following commands at the repository root with Node 22 or newer.

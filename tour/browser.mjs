@@ -89,7 +89,16 @@ try{
  await call('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyW',key:'w',windowsVirtualKeyCode:87});
  await evaluate(`tap('Places');el('List').querySelector('[data-room=hall]').click();tap('Open');true`);
  await wait("el('Name').textContent==='Entrance hall' && el('Tiles').children.length>18");
- await evaluate("el('Zones').lastElementChild.click();el('Tiles').firstElementChild.click();tap('Day');true");
+ await evaluate(`window.pickTile=page=>el('Tiles').querySelector('[data-no="'+page+'"]').click();
+  pickTile(116);true`);
+ await wait("el('SetInfo').textContent.includes('4 prints') && el('Faces').children.length===5");
+ await evaluate("el('Faces').lastElementChild.click();true");
+ assert.ok(await evaluate("el('Faces').lastElementChild.getAttribute('aria-pressed')==='true'"));
+ await evaluate("el('Faces').firstElementChild.click();pickTile(113);true");
+ await wait("el('SetInfo').textContent.includes('12826 F')");
+ await evaluate("el('Zones').lastElementChild.click();true");
+ assert.equal(await evaluate("el('Code').textContent"),'12826 F');
+ await evaluate("el('Tiles').firstElementChild.click();tap('Day');true");
  await wait("el('Day').textContent==='Night' && el('Tiles').querySelector('[aria-pressed=true]')");
  await evaluate("tap('Inspect');true");
  await wait("!el('Inspector').hidden && el('Detail').contentDocument?.getElementById('loader')?.hidden");
@@ -109,7 +118,10 @@ try{
    el('File').dispatchEvent(new Event('change'));resolve(true)})
  })`);
  await wait("!el('Paper').hidden && el('Picture').getContext('2d').getImageData(200,130,1,1).data[0]!==162");
+ await evaluate("pickTile(3);true");
+ await wait("el('SetInfo').textContent.includes('11622 F') && el('Picture').getContext('2d').getImageData(200,260,1,1).data[0]!==162");
  await evaluate("el('Zones').children[1].click();true");
+ assert.equal(await evaluate("el('Code').textContent"),'11622 F');
  await wait("el('Plane').textContent==='floor' && el('Overlay').checked");
  assert.ok(await evaluate("el('Save').getBoundingClientRect().right<=innerWidth+1 && el('Side').clientWidth<=innerWidth"));
  await evaluate("tap('House');true");await wait("el('Loading').hidden && !el('World').hidden && el('Pad').offsetWidth");
@@ -117,8 +129,16 @@ try{
  assert.ok(await evaluate("document.querySelector('#hf').hidden && !document.querySelector('#home').inert"));
  await evaluate("document.querySelector('#scene6').click();true");
  await wait("!document.querySelector('#custom').hidden && document.querySelector('#hfFromRoom')");
- await evaluate("tap('FromRoom');true");
+ await evaluate(`window.pickLegacy=code=>Array.from(document.querySelectorAll('#samples .sample')).find(b=>b.querySelector('b').textContent===code).click();
+  document.querySelector('#wallPick').click();pickLegacy('12826 HL 2');true`);
+ await wait("document.getElementById('floorPick').textContent.includes('12826 F')");
+ await evaluate("document.getElementById('undoSwap').click();true");
+ assert.ok(await evaluate("!document.getElementById('floorPick').textContent.includes('12826 F')"));
+ await evaluate("pickLegacy('11622');tap('FromRoom');true");
  await wait("el('Loading').hidden && el('Name').textContent==='Bedroom'");
+ await evaluate("tap('Open');true");
+ assert.ok(await evaluate("el('SetInfo').textContent.includes('11622 F')"));
+ console.log('Full wall sets, matching floors, photo planes, manual faces, undo and Walk 360° transfer passed');
  await evaluate("tap('Back');true");
  assert.ok(await evaluate("document.querySelector('#hf').hidden && !document.querySelector('#custom').hidden"));
  assert.deepEqual(errors,[]);console.log('Mobile preview, photo projection, controls and Room Designer round trip passed')

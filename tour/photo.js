@@ -51,17 +51,17 @@ async function openPhoto(file){
  finally{URL.revokeObjectURL(url);$('hfFile').value=''}
 }
 const samples2D=new Map();
-async function photoSamples(slot){
- const d=decor.photo,key=tileKey(d,slot);
+async function photoSamples(page,idx){
+ const key=page+'-'+idx;
  if(!samples2D.has(key)){
-  const c=await cropFace(d[slot],d[slot+'Face']||0);
+  const c=await cropFace(page,idx);
   if(samples2D.size>11)samples2D.delete(samples2D.keys().next().value);
   samples2D.set(key,c.getContext('2d').getImageData(0,0,512,512).data)
  }
  return samples2D.get(key)
 }
 async function applyPlane(target,zone){
- const d=decor.photo,q=photo.points[zone],inv=transformFor(q);if(!inv)return;
+ const d={...decor.photo},q=photo.points[zone],inv=transformFor(q);if(!inv)return;
  const [a,b,c,e,f,g,k,l]=inv;
  const {width:w,height:h,data:dest}=target;
  const bounds=i=>[Math.floor(Math.min(...q.map(p=>p[i]))*(i?h:w)),Math.ceil(Math.max(...q.map(p=>p[i]))*(i?h:w))];
@@ -69,25 +69,34 @@ async function applyPlane(target,zone){
  const rw=4.5/photo.scale,rh=(zone==='floor'?4.1:3.05)/photo.scale;
  const patterns=[];
  for(const [lo,hi,name] of zone==='floor'?[[0,rh/.15,'floor']]:wallBands('photo',rh/.15)){
-  const paint=name==='paint',pix=paint?col(parseInt(d.paint.slice(1),16)).map(x=>255*x):await photoSamples(name);
-  const [tw,th]=paint?[1,1]:tileSize(d[name]);
-  patterns.push({y0:lo*.15,y1:hi*.15,tw,th,pix,paint})
+  const paint=name==='paint',page=d[name],set=fullSet(d,name);
+  const size=paint?[1,1]:tileSize(page),[tw,th]=name==='floor'&&d.turn?[size[1],size[0]]:size;
+  const grid=set?setGrid(page,rw,rh,tw,th):null;
+  const pixels=paint?[col(parseInt(d.paint.slice(1),16)).map(x=>255*x)]:
+   set?await Promise.all(pageList.get(page).faces.map((_,i)=>photoSamples(page,i))):
+    [await photoSamples(page,d[name+'Face']||0)];
+  patterns.push({y0:lo*.15,y1:hi*.15,tw,th,pixels,paint,grid})
  }
  for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
   const x=i/w,y=j/h,S=k*x+l*y+1,u=(a*x+b*y+c)/S,v=(e*x+f*y+g)/S;
   if(!(u>=0&&u<1&&v>=0&&v<1))continue;
   const dy=rh*(1-v);
   let pat=patterns[0];for(const p of patterns)if(dy>=p.y0)pat=p;
-  let U=u*rw,V=pat.y1-dy;
-  if(zone==='floor'&&d.turn)[U,V]=[V,U];
-  const xx=(U/pat.tw%1)*512,yy=(V/pat.th%1)*512;
+  const U=u*rw/pat.tw,V=(zone==='wall'&&pat.grid?dy:pat.y1-dy)/pat.th;
+  const iTile=Math.floor(U),jTile=Math.floor(V),grid=pat.grid;
+  const idx=grid?grid.ids[Math.min(grid.rows-1,jTile)*grid.cols+Math.min(grid.cols-1,iTile)]:0;
+  const pix=pat.pixels[idx];
+  let a0=U-iTile,a1=V-jTile;
+  if(zone==='wall'&&grid)a1=1-a1;
+  if(zone==='floor'&&d.turn)[a0,a1]=[a1,1-a0];
+  const xx=Math.min(511.999,a0*512),yy=Math.min(511.999,a1*512);
   const offset=pat.paint?0:((Math.floor(yy)*512+Math.floor(xx))*4);
   const seam=!pat.paint&&Math.min(xx,yy,512-xx,512-yy)<2?.63:1;
   const at=(j*w+i)*4;
   const lum=(dest[at]*.28+dest[at+1]*.58+dest[at+2]*.14)/255;
   for(let ch=0;ch<3;ch++){
    const lit=.55+.64*lum,shade=night?[.81,.68,.53][ch]:1;
-   dest[at+ch]=mix(dest[at+ch],pat.pix[offset+ch]*lit*seam*shade,photo.power)
+   dest[at+ch]=mix(dest[at+ch],pix[offset+ch]*lit*seam*shade,photo.power)
   }
  }
 }

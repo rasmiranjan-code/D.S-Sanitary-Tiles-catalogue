@@ -25,6 +25,12 @@ insert('if(connected&&t===3){entryUnbaked=true;',`if(typeof connected==='functio
  connected({box,round,post,tube,plant,lathe,pendant,vase,books,kitchen,shrine,bath,bedroom,lounge});
  return [];
 }`);
+// Share the selection and layout rules across the original Room Designer,
+// the live walkthrough, measured rooms and local photo preview.
+insert('const initial=(idx)=>({',read('sets.js'));
+insert('if(product.fresh){',`if(room&&isTileSet(product))return setFace(page,i,j,page===123?7:10,page===123?24:16);`);
+insert('if(page!==s[zone]){checkpoint();s[zone]=page}',`if(!applyRoomSet(s,zone,page,t,checkpoint))`);
+insert('if(chosen()[z]!==forcedPage||',`if(!applyRoomSet(chosen(),z,forcedPage,t,checkpoint))`);
 const files=['plan','world','render','photo','studio'];
 const template=JSON.stringify('<style>'+read('studio.css')+'</style>'+read('panel.html')).replaceAll('<','\\u003c');
 const js=files.map(k=>'\n// tour/'+k+'.js\n'+read(k+'.js')).join('\n');

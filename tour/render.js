@@ -10,10 +10,10 @@ async function getPrint(page){
  return imageCache.get(page)
 }
 async function cropFace(page,face=0,size=512){
- const img=await getPrint(page),d=pageList.get(page),f=d.faces[face]||d.faces[0];
+ const d=pageList.get(page),img=await getPrint(d.partner||page),f=d.faces[face]||d.faces[0];
  const [x,y,r,b]=f.rect,c=document.createElement('canvas');c.width=c.height=size;
  const g=c.getContext('2d');g.imageSmoothingQuality='high';
- g.translate(size/2,size/2);g.rotate((f.turn||0)*PI/2);
+ g.translate(size/2,size/2);g.rotate(((f.turn||0)+(page===123?3:0))*PI/2);
  g.drawImage(img,x+1,y+1,r-x-2,b-y-2,-size/2,-size/2,size,size);
  return c;
 }
@@ -53,7 +53,7 @@ uniform float mirror, ground,night,custom;
 uniform vec2 screen;
 uniform sampler2DArray tiles;
 uniform sampler2D shade,reflection,signboard;
-uniform vec2 properties[64];
+uniform vec2 properties[96];
 out vec4 frag;
 float hash(vec2 p){
  vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);

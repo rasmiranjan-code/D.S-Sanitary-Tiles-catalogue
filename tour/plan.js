@@ -28,8 +28,9 @@ const measure=()=>[dims.width*2.032,dims.length*2.032,dims.height*2.032];
 const defaults=id=>({wall:areas[id][6],floor:areas[id][7],accent:20,border:16,steps:63,
  wallFace:0,accentFace:0,borderFace:0,style:'plain',band:1.2,thick:.15,paint:'#e6dac6',fabric:id==='garage'?'#37586b':id==='dining'?'#927052':'#41605a',furn:'soft',dx:0,dz:0,rot:0,turn:false});
 const decor=Object.fromEntries(Object.keys(areas).map(k=>[k,defaults(k)]));
-for(const id of ['kitchen','shrine','bath']){
- const cfg=decor[id];cfg.style='stripe';cfg.accent=cfg.wall;cfg.accentFace=1;cfg.band=1.41;
+for(const cfg of Object.values(decor)){
+ choosePrint(cfg,'floor',cfg.floor,false);
+ choosePrint(cfg,'wall',cfg.wall,false)
 }
 let room='street',cam={},mode='house',night=false,zoomLevel=1,frame=0,walking=null,live=false;
 const inStair=(x,z)=>x>=flight.left&&x<=flight.right&&z>=flight.top&&z<=flight.bottom;
@@ -94,17 +95,22 @@ function walkBy(dx,dz){
 }
 function tileSize(page){
  const d=pageList.get(page);
+ // Same illustrative companion scale as Room Designer.
+ if(d.companion)return [.30,.30];
+ if(page===123)return [.30,.45];
  const pair=d.dim.match(/([\d.]+)\s*×\s*([\d.]+)/);
  const unit=d.dim.includes('ft')?.3048:.001;
  return pair?[+pair[1]*unit,+pair[2]*unit]:[.60,.60];
 }
-const tileKey=(d,slot)=>d[slot]+'-'+(d[slot+'Face']||0);
-const tileName=(d,slot)=>pageList.get(d[slot]).faces[d[slot+'Face']||0].name;
+function tileName(d,slot){
+ const item=pageList.get(d[slot]);
+ return fullSet(d,slot)||slot==='steps'?item.code+' (set)':item.faces[d[slot+'Face']||0].name
+}
 function wallBands(id,height){
  const d=decor[id],mid=Math.min(height-.5,d.band/.15),r=d.thick/.3;
  if(d.style==='paint')return [[0,height,'paint']];
  if(d.style==='half')return [[0,mid,'wall'],[mid,height,'paint']];
- if(d.style==='plain')return [[0,height,'wall']];
+ if(d.style==='plain'||d.style==='set')return [[0,height,'wall']];
  if(d.style==='stripe')return [[0,mid-1,'wall'],[mid-1,mid+1,'accent'],[mid+1,height,'wall']];
  return [[0,mid-r,'wall'],[mid-r,mid+r,'border'],[mid+r,height,'accent']];
 }
