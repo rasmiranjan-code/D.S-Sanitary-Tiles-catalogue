@@ -420,7 +420,7 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();e.stopImmediatePropagation();return
  }
  if(e.key==='/')e.stopPropagation();
- if(mode==='photo'||!$('hfInspector').hidden||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,select,textarea'))return;
+ if(mode==='photo'||!$('hfInspector').hidden||e.ctrlKey||e.metaKey||e.altKey||e.target?.closest?.('input,select,textarea'))return;
  const key=e.key.toLowerCase();
  if(['w','a','s','d','shift','q','e','arrowup','arrowleft','arrowdown','arrowright'].includes(key)){
   e.preventDefault();walking=null;keys.add(key);invalidate()

@@ -83,11 +83,11 @@ try{
  })`);
  assert.ok(check>5,'3D view must contain distinct colours: '+check);
  console.log('WebGL 2 rendered a detailed exterior');
- await evaluate(`window.beforeWalk=el('Plan').toDataURL();
-   window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}));true`);
+ await evaluate(`window.beforeWalk=el('Plan').toDataURL();el('World').focus();true`);
+ await call('Input.dispatchKeyEvent',{type:'keyDown',code:'KeyW',key:'w',windowsVirtualKeyCode:87});
  await wait("el('Plan').toDataURL()!==beforeWalk");
- await evaluate(`window.dispatchEvent(new KeyboardEvent('keyup',{key:'w'}));
-   tap('Places');el('List').querySelector('[data-room=hall]').click();tap('Open');true`);
+ await call('Input.dispatchKeyEvent',{type:'keyUp',code:'KeyW',key:'w',windowsVirtualKeyCode:87});
+ await evaluate(`tap('Places');el('List').querySelector('[data-room=hall]').click();tap('Open');true`);
  await wait("el('Name').textContent==='Entrance hall' && el('Tiles').children.length>18");
  await evaluate("el('Zones').lastElementChild.click();el('Tiles').firstElementChild.click();tap('Day');true");
  await wait("el('Day').textContent==='Night' && el('Tiles').querySelector('[aria-pressed=true]')");
