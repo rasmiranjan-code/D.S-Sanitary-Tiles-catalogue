@@ -1,0 +1,93 @@
+<section id="hf" hidden aria-label="Walkthrough studio" role="dialog" aria-modal="true">
+ <div class="hfbar">
+  <button id="hfBack" title="Back to catalogue" aria-label="Back to catalogue" data-icon="back"></button>
+  <img id="hfBrand" alt="D.S. Sanitary">
+  <div class="hfmode" aria-label="Design mode">
+   <button id="hfHouse" data-icon="house">360° House</button>
+   <button id="hfCustom" data-icon="size">My room</button>
+   <button id="hfOwn" data-icon="photo">My photo</button>
+  </div>
+  <div class="hfactions">
+   <button id="hfDay" aria-label="Change lighting" title="Change lighting"></button>
+   <button id="hfSave" data-icon="save" aria-label="Save view" title="Save this view"><span>Save view</span></button>
+  </div>
+ </div>
+ <div class="hfmain">
+  <div id="hfView">
+   <canvas id="hfWorld" tabindex="0" aria-label="3D view. Drag to turn, walk with WASD or the arrow keys."></canvas>
+   <div id="hfNav">
+    <div class="hfplace">
+     <button id="hfPlaces" data-icon="pin" aria-expanded="false"><span><small id="hfLevel"></small><strong id="hfName"></strong></span><i data-icon="down"></i></button>
+     <div id="hfList" hidden></div>
+    </div>
+    <button id="hfMap" aria-label="Show or hide floor plan" title="Toggle floor plan">
+     <canvas id="hfPlan" width="392" height="338"></canvas><i data-icon="map"></i>
+    </button>
+    <button id="hfRoute" class="hfroute"><i data-icon="walk"></i><span></span><i data-icon="arrow"></i></button>
+   </div>
+   <div id="hfControls">
+    <div id="hfPad" aria-label="Drag to walk"><i data-icon="up"></i><i data-icon="up"></i><i data-icon="up"></i><i data-icon="up"></i><b></b></div>
+    <div id="hfHints"><b>W A S D</b> Walk <em></em> Drag to look <em></em> Scroll to zoom</div>
+    <div id="hfCamera"><button id="hfPlus" aria-label="Zoom in" data-icon="plus"></button><button id="hfMinus" aria-label="Zoom out" data-icon="minus"></button><button id="hfReset" aria-label="Reset viewpoint" title="Reset viewpoint" data-icon="reset"></button><button id="hfExpand" data-icon="expand" title="Full screen" aria-label="Full screen"></button></div>
+   </div>
+   <div id="hfPhoto" hidden>
+    <input type="file" hidden id="hfFile" accept="image/jpeg,image/png,image/webp,image/avif">
+    <div id="hfPaper" hidden>
+     <canvas id="hfPicture"></canvas>
+     <div id="hfCorners">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="hfPolygon" vector-effect="non-scaling-stroke"></polygon></svg>
+      <button id="hfDot0" aria-label="Top left corner"></button><button id="hfDot1" aria-label="Top right corner"></button>
+      <button id="hfDot2" aria-label="Bottom right corner"></button><button id="hfDot3" aria-label="Bottom left corner"></button>
+     </div>
+    </div>
+    <label id="hfPickPhoto" for="hfFile"><i data-icon="photo"></i><strong>Try tiles on your photo</strong><span>Choose a clear view of a wall or floor.<br>Your photo stays on this device.</span><b>Choose photo</b></label>
+    <div id="hfPhotoTools" hidden><label for="hfFile">Replace</label><button id="hfHide"></button><button id="hfCompare"></button></div>
+   </div>
+   <button id="hfOpen" data-icon="tune">Design</button>
+   <div id="hfMessage" role="status" hidden></div>
+   <div id="hfLoading" hidden><b></b>Preparing the 3D view</div>
+   <div id="hfFallback" hidden><strong>3D view unavailable</strong><p></p><button id="hfGuided">Open guided views</button></div>
+  </div>
+  <section id="hfSide">
+   <div class="hfsidehead"><div><small id="hfKind">DESIGN</small><h2 id="hfHeading"></h2></div><button id="hfClosePanel" title="Hide panel" data-icon="close" aria-label="Hide panel"></button></div>
+   <div id="hfTabs"><button data-page="tiles">Tiles</button><button data-page="walls">Wall design</button><button data-page="decor">Furniture</button></div>
+   <div id="hfBody">
+    <div id="hfMeasure" hidden>
+     <label>Width<input id="hfWidth" type="number" min="8" max="40" step=".1"></label><label>Length<input id="hfLength" type="number" min="9" max="45" step=".1"></label><label>Height<input id="hfHeight" type="number" min="8" max="18" step=".1"></label>
+     <button id="hfApply">Apply size in feet</button>
+    </div>
+    <div id="hfAlign" hidden>
+     <div><label><input type="checkbox" id="hfOverlay"> Apply to <strong id="hfPlane"></strong></label><button id="hfResetPlane">Reset corners</button></div>
+     <p>Drag the four orange corners to fit the surface. Switch surfaces to align each one.</p>
+     <label>Opacity <input id="hfpower" type="range" min=".2" step=".01" max="1" value=".85"></label>
+     <label>Tile scale <input id="hfscale" type="range" min=".35" step=".05" max="2.25" value="1"></label>
+    </div>
+    <div id="hfDecor" hidden>
+     <label id="hfPiece"></label>
+     <div id="hfVariants"><button data-variant="soft"></button><button data-variant="square"></button><button data-variant="none">Remove</button></div>
+     <label>Colour<input id="hfFabric" type="color"></label>
+     <label>Left / right<input id="hfDx" type="range" min="-5" max="5" step=".25"></label>
+     <label>Back / front<input id="hfDz" type="range" min="-4" max="4" step=".25"></label>
+     <label>Rotate<input id="hfRot" type="range" min="-35" max="35" step="5"></label>
+     <button id="hfRestore">Restore furniture</button>
+    </div>
+    <div id="hfWalls" hidden>
+     <label>Layout<select id="hfPattern"><option value="plain">Full tile</option><option value="stripe">Decorative strip</option><option value="mix">Two tiles + border</option><option value="half">Tile + paint</option><option value="paint">Paint only</option></select></label>
+     <label id="hfBandRow">Split height <input id="hfBand" type="range" min=".45" max="2.1" step=".05"></label>
+     <label id="hfThickRow">Border width <input id="hfThick" type="range" min=".05" max=".35" step=".025"></label>
+     <label id="hfPaintRow">Wall paint <input id="hfPaint" type="color"></label>
+     <div id="hfColors"></div>
+    </div>
+    <div id="hfMaterials">
+     <div id="hfZones"></div>
+     <div id="hfSelection"><img alt="" id="hfThumb"><div><b id="hfCode"></b><p id="hfFinish"></p></div><button id="hfInspect" data-icon="zoom" title="Inspect tile in 3D" aria-label="Inspect tile in 3D"></button></div>
+     <div id="hfFaces"></div>
+     <label id="hfRotateRow"><input type="checkbox" id="hfTurn"> Rotate floor layout 90°</label>
+     <label class="hfsearch"><i data-icon="search"></i><input id="hfFilter" placeholder="Search tiles or finishes" aria-label="Search tiles or finishes"><span id="hfCount"></span></label>
+     <div id="hfTiles"></div>
+    </div>
+   </div>
+  </section>
+ </div>
+ <section id="hfInspector" hidden><div><button id="hfInspectBack" data-icon="back">Back to design</button><strong></strong></div><iframe id="hfDetail" title="Surface inspection"></iframe></section>
+</section>

@@ -1,0 +1,21 @@
+name: Verify interactive house
+on:
+  push:
+    branches: [feature/connected-entry-hall]
+    paths: ['tour/**', 'tools/apply-connected-entry.mjs', '.github/workflows/tour-browser.yml']
+  pull_request:
+    paths: ['tour/**', 'tools/apply-connected-entry.mjs', 'index.html']
+permissions:
+  contents: read
+jobs:
+  walkthrough:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tour/build.mjs
+      - run: node --test tour/movement.test.mjs
+      - run: node tour/browser.mjs

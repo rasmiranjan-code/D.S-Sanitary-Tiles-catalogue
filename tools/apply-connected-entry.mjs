@@ -115,7 +115,7 @@ const edits=[
 ];
 const target=fileURLToPath(new URL('../index.html',import.meta.url));
 const original=readFileSync(target,'utf8');
-if(original.includes('function connectedEntry(){')){console.log('Connected entry already applied.');process.exit(0);}
+if(original.includes('function connectedEntry(){')){await import('../tour/build.mjs');process.exit(0);}
 const marker='\nconst len=a=>Math.hypot(...a);\nfunction interior(face,vtx,t){';
 const boundary=original.indexOf(marker);
 if(boundary<0||original.indexOf(marker,boundary+marker.length)>=0)throw Error('Live renderer boundary missing or ambiguous');
