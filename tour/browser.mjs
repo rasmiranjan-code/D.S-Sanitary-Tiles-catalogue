@@ -83,11 +83,17 @@ try{
  })`);
  assert.ok(check>5,'3D view must contain distinct colours: '+check);
  console.log('WebGL 2 rendered a detailed exterior');
- await evaluate("tap('Places');el('List').querySelector('[data-room=hall]').click();tap('Open');true");
+ await evaluate(`window.beforeWalk=el('Plan').toDataURL();
+   window.dispatchEvent(new KeyboardEvent('keydown',{key:'w'}));true`);
+ await wait("el('Plan').toDataURL()!==beforeWalk");
+ await evaluate(`window.dispatchEvent(new KeyboardEvent('keyup',{key:'w'}));
+   tap('Places');el('List').querySelector('[data-room=hall]').click();tap('Open');true`);
  await wait("el('Name').textContent==='Entrance hall' && el('Tiles').children.length>18");
  await evaluate("el('Zones').lastElementChild.click();el('Tiles').firstElementChild.click();tap('Day');true");
  await wait("el('Day').textContent==='Night' && el('Tiles').querySelector('[aria-pressed=true]')");
- await evaluate("el('Tabs').children[1].click();setValue('Pattern','mix');true");
+ await evaluate("tap('Inspect');true");
+ await wait("!el('Inspector').hidden && el('Detail').contentDocument?.getElementById('loader')?.hidden");
+ await evaluate("tap('InspectBack');el('Tabs').children[1].click();setValue('Pattern','mix');true");
  await wait("el('Zones').children.length===3");
  await evaluate("el('Tabs').lastElementChild.click();el('Variants').children[1].click();setValue('Fabric','#649241','input');true");
  await sleep(700);
@@ -109,9 +115,21 @@ try{
  await evaluate("tap('House');true");await wait("el('Loading').hidden && !el('World').hidden && el('Pad').offsetWidth");
  await evaluate("tap('Back');true");
  assert.ok(await evaluate("document.querySelector('#hf').hidden && !document.querySelector('#home').inert"));
- assert.deepEqual(errors,[]);console.log('Mobile preview, photo projection, controls and return to catalogue passed')
+ await evaluate("document.querySelector('#scene6').click();true");
+ await wait("!document.querySelector('#custom').hidden && document.querySelector('#hfFromRoom')");
+ await evaluate("tap('FromRoom');true");
+ await wait("el('Loading').hidden && el('Name').textContent==='Bedroom'");
+ await evaluate("tap('Back');true");
+ assert.ok(await evaluate("document.querySelector('#hf').hidden && !document.querySelector('#custom').hidden"));
+ assert.deepEqual(errors,[]);console.log('Mobile preview, photo projection, controls and Room Designer round trip passed')
 }finally{
  for(const r of pending.values())clearTimeout(r.timer);
- if(proc.exitCode===null){proc.kill();await Promise.race([once(proc,'exit'),sleep(1400)])}
- rmSync(profile,{force:true,recursive:true,maxRetries:4})
+ if(proc.exitCode===null){
+  const stopped=once(proc,'exit');
+  sessionId=undefined;
+  proc.stdio[3].write(JSON.stringify({id:++id,method:'Browser.close'})+'\0');
+  const timer=setTimeout(()=>proc.kill(),3500);
+  await stopped;clearTimeout(timer)
+ }
+ rmSync(profile,{force:true,recursive:true,maxRetries:10,retryDelay:250})
 }

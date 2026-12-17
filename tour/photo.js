@@ -30,7 +30,7 @@ const photo={image:null,points:defaultPoints(),slot:'wall',on:{wall:true,floor:f
 function fitPhoto(){
  const holder=$('hfPhoto'),can=$('hfPicture');
  if(!photo.image)return;
- const w=holder.clientWidth-34,h=holder.clientHeight-34,ratio=can.width/can.height;
+ const w=holder.clientWidth-34,h=Math.max(32,holder.clientHeight-100),ratio=can.width/can.height;
  $('hfPaper').style.width=Math.min(w,h*ratio)+'px';
  $('hfPaper').style.height=Math.min(h,w/ratio)+'px';
 }

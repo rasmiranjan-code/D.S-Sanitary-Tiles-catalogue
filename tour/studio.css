@@ -1,3 +1,5 @@
+#hfFromRoom{color:#153f66}
+@media(max-width:740px){#hfFromRoom span,#hfFromRoom svg{display:none}}
 #hfStart,#hfPhotoStart{border:1px solid #173b5b;border-radius:9px;min-height:36px;font-size:13px;padding:7px 14px;letter-spacing:0;white-space:nowrap}
 #hfStart{margin-left:auto;background:#092e50;color:#fff}
 #hfStart svg{color:#ffad43}#hfPhotoStart{background:white;color:#0a345b;border-color:#d8e0e9}
@@ -108,7 +110,7 @@
 #hfColors button{width:31px;height:31px;border-radius:50%;box-shadow:inset 0 0 0 1px #152c412a}
 #hfColors button[aria-pressed=true]{outline:2px solid #123b5b;outline-offset:1px}
 #hfPhoto{background:#e9eff3;flex-direction:column;gap:12px}
-#hfPaper{position:relative;max-width:100%;max-height:100%}
+#hfPaper{position:relative;margin-bottom:48px;max-width:100%;max-height:100%}
 #hfPicture,#hfCorners,#hfCorners svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #hfCorners svg{stroke:#ff9622;stroke-width:2;fill:#ffc06712;overflow:visible}
 #hfCorners button{width:23px;height:23px;border:3px solid white;border-radius:50%;background:#f79021;box-shadow:0 1px 5px #0007;position:absolute;transform:translate(-50%,-50%);cursor:move;touch-action:none}
@@ -159,7 +161,7 @@
  #hfPhotoTools{bottom:4px}
  #hfPaper{max-height:calc(100% - 75px);margin-bottom:36px}
  #hf #hfPickPhoto{padding:15px}
- #showcase #dsTourLaunch{display:none}
+ #showcase #dsTourLaunch{font-size:0;width:36px;min-height:34px}#showcase h2{justify-content:space-between}#hfStart{margin-left:0}#showcase #dsTourLaunch svg{width:17px}
 }
 @media(max-width:375px){#hf .hfmode button{padding:0 5px;font-size:11px}#hfBack{min-width:23px}}
 @media(max-height:525px){#hfRoute{bottom:22px}#hfHints,#hfMap{display:none}#hfCamera button{height:31px}#hfPad{transform:scale(.77);transform-origin:bottom left}}

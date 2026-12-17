@@ -1,12 +1,12 @@
 // Shared shell, walkable surfaces and furniture. Colliders and contact
 // shadows are authored with each object so the three stay aligned.
 const barriers=[[],[]],propCache=new Map();
-let batches=[],paints=[],layers=[],atlasDirty=true;
+let batches=[],layers=[],atlasDirty=true;
 const shadow=document.createElement('canvas');shadow.width=2048;shadow.height=4096;
 const sh=shadow.getContext('2d');
 function world(){
  const custom=mode==='custom';
- barriers.forEach(a=>a.length=0);batches=[];layers=[];paints=[];
+ barriers.forEach(a=>a.length=0);batches=[];layers=[];
  const keys=new Map();
  sh.resetTransform();sh.fillStyle='#fff';sh.fillRect(0,0,2048,4096);
  let vertices=[],level=0,origin=[0,0,0],scale=1,zone='street';
@@ -159,7 +159,15 @@ function world(){
   }
   function movable(id,x,z){
    const f=decor[id];if(f.furn==='none')return;
-   x+=f.dx;z+=f.dz;
+   if(id==='custom'){
+    const [w,l]=measure(),r=f.furn==='square'?5.81:4.35;
+    x=clamp(x+f.dx,-w/2+r,w/2-r);z=clamp(z+f.dz,r,l-r-2.6)
+   }else{
+    x+=f.dx;z+=f.dz;
+    if(id==='dining')z=clamp(z,39,41);
+    if(id==='balcony')z=clamp(z,54.9,56.3);
+    if(id==='garage')x=clamp(x,48,56);
+   }
    const c=color(f.fabric),r=f.rot*PI/180,y=H*level,alt=f.furn==='square';
    if(id==='dining'){
     const xx=(a,b)=>x+a*Math.cos(r)-b*Math.sin(r),zz=(a,b)=>z+a*Math.sin(r)+b*Math.cos(r);

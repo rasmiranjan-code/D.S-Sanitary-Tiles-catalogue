@@ -1,10 +1,8 @@
 name: Verify interactive house
 on:
   push:
-    branches: [feature/connected-entry-hall]
+    branches: [feature/connected-entry-hall, main]
     paths: ['tour/**', 'tools/apply-connected-entry.mjs', '.github/workflows/tour-browser.yml']
-  pull_request:
-    paths: ['tour/**', 'tools/apply-connected-entry.mjs', 'index.html']
 permissions:
   contents: read
 jobs:
@@ -13,6 +11,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

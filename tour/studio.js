@@ -22,6 +22,28 @@ const glyph=s=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[s]
 ui.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',glyph(el.dataset.icon)));
 $('hfBrand').src=$('dsSeal').src;
 tourLaunch.lastChild.textContent='Guided views';
+// Keep the original static designer and use the customer's selected surfaces
+// whenever they move from a single room to the walkable house.
+const walkFromRoom=node('button','');
+walkFromRoom.id='hfFromRoom';walkFromRoom.title='Walk through this design';
+walkFromRoom.innerHTML=glyph('walk')+'<span>Walk </span>360°';
+$('compare').after(walkFromRoom);
+let returnToRoom=false;
+walkFromRoom.onclick=()=>{
+ if(busy)return;
+ const id=['kitchen','shrine','bath','hall','garage','stairs','bedroom','street'][t],entry=displayed();
+ if(id==='stairs'){decor.stairs.steps=entry.steps;decor.hall.floor=entry.floor;decor.hall.wall=entry.wall}
+ else{
+  const target=decor[id];
+  target.floor=entry.floor;
+  if(entry.wall){
+   target.wall=entry.wall;target.wallFace=0;target.style='plain';
+   const wall=pageList.get(entry.wall);
+   if(wall.faces.length>1){target.accent=entry.wall;target.accentFace=1;target.style='stripe'}
+  }
+ }
+ close();returnToRoom=true;openStudio(id)
+};
 tourLaunch.insertAdjacentHTML('beforebegin','<button id="hfStart">'+glyph('walk')+'360° House Walkthrough</button><button id="hfPhotoStart">'+glyph('photo')+'My photo</button>');
 let revision=0,viewer=null,labelTimer,slot='wall',tab='tiles',priorFocus,lastMoment=0,matchSmall=matchMedia('(max-width:880px)'),renderDelay=0,keys=new Set(),pad=[0,0],drag=new Map(),loadError=false;
 const chosenRoom=()=>decor[room];
@@ -34,7 +56,7 @@ function noticePlan(message,duration=2400){
  set('hfMessage',message);hide('hfMessage',false);clearTimeout(labelTimer);labelTimer=setTimeout(()=>hide('hfMessage',true),duration)
 }
 function clearMotion(){
- keys.clear();walking=null;drag.clear();pad=[0,0];$('hfPad').firstElementChild.parentElement.querySelector('b').style.margin='0px';
+ keys.clear();walking=null;drag.clear();pad=[0,0];$('hfPad').querySelector('b').style.margin='0px';
  lastMoment=0;
 }
 function side(show){
@@ -275,7 +297,7 @@ function closeStudio(){
  if(document.fullscreenElement===ui)document.exitFullscreen().catch(()=>{});
  ui.hidden=true;$('home').inert=false;document.body.style.overflow='';document.title='D.S. Sanitary · 3D tile showroom';
  if(viewer)viewer.dispose();viewer=null;batches=[];atlasDirty=true;propCache.clear();imageCache.clear();
- priorFocus?.focus({preventScroll:true})
+ if(returnToRoom){returnToRoom=false;showRoom(t);walkFromRoom.focus({preventScroll:true})}else priorFocus?.focus({preventScroll:true})
 }for(const [name,ids] of [['Outdoors',['street','gate','path','garage','shop']],['Ground floor',['hall','stairs','dining','kitchen','shrine','court']],['First floor',['gallery','bedroom','bath','balcony','terrace']]]){
  const title=node('small','');title.textContent=name;$('hfList').append(title);
  for(const id of ids){
@@ -332,6 +354,7 @@ $('hfApply').onclick=()=>{
 $('hfInspect').onclick=()=>{
  clearMotion();
  const d=chosenRoom(),i=ids.get(d[slot]),detail=$('hfDetail');
+ detail.dataset.face=String(d[slot+'Face']||0);
  detail.setAttribute('data-focus','tile');detail.setAttribute('data-scene',slot==='steps'?'5':outside.has(room)?'7':'3');
  $('hfInspector').querySelector('strong').textContent=pageList.get(d[slot]).code;
  detail.srcdoc=standalone(i);hide('hfInspector',false);$('hfInspectBack').focus()
@@ -348,7 +371,10 @@ $('hfSave').onclick=async()=>{
   const bar=out.height*.058,sz=bar*.34;
   g.fillStyle='#052a48f5';g.fillRect(0,out.height-bar,out.width,bar);
   g.font='bold '+sz+'px Studio, Arial';g.fillStyle='#fff';g.textBaseline='middle';
-  const codes=availableSlots().map(k=>slotLabels[k]+' '+tileName(chosenRoom(),k)).join('   /   ');
+  const layout=chosenRoom().style;
+  const slots=room==='stairs'?['steps']:['path','garage','terrace','balcony'].includes(room)?['floor']:
+   ['floor',...(layout==='paint'?[]:['wall']),...(layout==='mix'?['border','accent']:layout==='stripe'?['accent']:[])];
+  const codes=slots.filter(k=>mode!=='photo'||photo.on[k==='floor'?'floor':'wall']).map(k=>slotLabels[k]+' '+tileName(chosenRoom(),k)).join('   /   ');
   g.fillText('D.S. SANITARY   ·   '+areas[room][0]+'     '+codes,sz,out.height-bar*.49,out.width-2*sz);
   sendPNG(out,'DS-Sanitary-'+room+'-'+(night?'night':'day')+'.png',noticePlan)
  }catch(e){noticePlan('Unable to save this view.')}

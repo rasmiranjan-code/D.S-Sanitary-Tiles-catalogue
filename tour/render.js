@@ -121,14 +121,15 @@ void main(){
   shine=kind==16?.88:.42;
  }else if(kind==17)tint*=.995+detail*.096;
  else if(kind==19)tint*=.83+.36*noise(v*1.91);
- else if(kind==29||kind==30)tint*=.83+.19*detail+.29*noise(v*.5);
+ else if(kind==29||kind==30)tint*=.92+.17*detail+.069*noise(v*1.85);
  else if(kind==31){frag=vec4(texture(signboard,uv).rgb,1.);return;}
  else if(kind==21){
   vec3 R=reflect(-V,n);
   vec3 view=mix(vec3(.75,.83,.77),vec3(.86,.937,1.),smoothstep(-.32,.63,R.y));
   view*=.91+.12*smoothstep(.32,.62,noise(R.xz*12.));
-  if(exterior)view*=vec3(.29,.42,.53);
-  vec3 glow=exterior?vec3(.98,.72,.4):vec3(.075,.13,.21);
+  bool innerView=!exterior && eye.z<50. && eye.z>0. && abs(eye.x)<75.;
+  if(!innerView)view*=vec3(.33,.46,.58);
+  vec3 glow=!innerView?vec3(.98,.72,.4):vec3(.075,.13,.21);
   frag=vec4(mix(view,glow,night),1.);return;
  }
  if(kind==20){frag=vec4(mix(C,vec3(1.,.802,.494),night)*1.19,1.);return;}
