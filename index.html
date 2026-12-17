@@ -1635,7 +1635,9 @@ const design=(id,x=0,y=0,scale=1)=>{
 function wallID(i,j,room=false){
  if(countFaces===1)return 0;
  if(!isWall)return 0;
- if(product.fresh){
+ /* DS-SPATIAL-OPEN */
+if(room&&isTileSet(product))return setFace(page,i,j,page===123?7:10,page===123?24:16);
+/* DS-SPATIAL-CLOSE */if(product.fresh){
   const h=room?j:j+2;
   if(page===107)return (h===4||h===5)?1:0;
   if(page===116||page===117){
@@ -2005,7 +2007,88 @@ const supports=(idx,zone,d)=>{
  return zone==='steps'?d.group===7:zone==='wall'?d.group<=2:d.group===8||d.group>=1&&d.group<=4
 };
 const pageList=new Map(DATA.map(row=>[row.data.page,row.data]));
-const initial=(idx)=>({
+/* DS-SPATIAL-OPEN */
+// The catalogue, not a parsed product name, identifies set members. A matching
+// floor can be shared by several variants of the same decorative print.
+function linkedSurfaces(state,zone,page,allowPair=true){
+ const next={[zone]:page},item=pageList.get(page);
+ if(allowPair&&zone==='wall'&&item.pair&&pageList.get(item.pair)?.companion){
+  next.floor=item.pair;
+ }else if(allowPair&&zone==='floor'&&item.companion){
+  const wall=pageList.get(state.wall);
+  const partner=wall?.pair===page?wall:pageList.get(item.partner);
+  if(partner?.pair===page)next.wall=partner.page;
+ }
+ return next
+}
+function applyRoomSet(state,zone,page,theme,remember){
+ const next=linkedSurfaces(state,zone,page,theme!==4&&theme!==7);
+ if(Object.keys(next).length===1)return false;
+ if(Object.keys(next).some(k=>state[k]!==next[k])){
+  remember();Object.assign(state,next)
+ }
+ return true
+}
+function isTileSet(item){
+ return !!item&&item.faces.length>1&&(item.group===0||item.group===6||item.page===34)
+}
+function fullSet(state,key){
+ return (key==='wall'?state.style==='set':key==='floor'&&state.floorSet)&&isTileSet(pageList.get(state[key]))
+}
+function choosePrint(state,key,page,allowPair=true){
+ const next=linkedSurfaces(state,key,page,allowPair);
+ for(const [part,num] of Object.entries(next)){
+  const item=pageList.get(num);
+  state[part]=num;state[part+'Face']=0;
+  if(part==='wall'){
+   state.style=isTileSet(item)?'set':'plain';
+   if(state.style==='set'){state.accent=num;state.accentFace=1}
+  }
+  if(part==='floor')state.floorSet=isTileSet(item);
+ }
+ return next
+}
+// Count full courses from the bottom. Keep the decorative courses at the
+// manufacturer's feature height on tall walls and fit them to short surfaces.
+function setFace(page,col,row,rows=10,cols=16){
+ if(page===34)return (col&1)+2*(row&1);
+ if(page>=57&&page<=60)return (col+row)&1;
+ const short=rows<7;
+ const middle=short?Math.max(1,Math.floor((rows-1)/2)):3;
+ const high=Math.min(rows-1,middle+1);
+ if(page===123){
+  const inset=Math.min(4,Math.floor((cols-1)/3));
+  return col===inset||col===cols-inset-1?1+(row&1):0
+ }
+ if(page===122)return row===high?1:row===middle?2:0;
+ if(page===107)return row===middle||row===high?1:0;
+ if(page===120||page===121){
+  if(row===Math.min(rows-1,short?rows-1:8))return 1;
+  if(page===120&&row===(short?middle:5)&&col%3===0)return 2;
+  return row<Math.min(middle,2)?page===120?3:2:0
+ }
+ if(page===116||page===117){
+  if(row<middle)return 3;
+  if(row===middle)return (col&1)?0:2;
+  if(row===Math.min(rows-1,middle+(short?1:2)))return (col&1)?1:0;
+  return 0
+ }
+ if(page===7)return row<middle?3:row===middle?2:row===high?1:0;
+ const start=page===106&&!short?4:middle;
+ if(row<start)return 2;
+ if(row>=start+2||row===rows-1)return 0;
+ return page===2?(col+row)&1:1
+}
+// A clipped cell cannot change the phase of the pattern at a doorway.
+// The same table supplies the 3D mesh and the photo perspective projection.
+function setGrid(page,width,height,tw,th){
+ const cols=Math.max(1,Math.ceil(width/tw-1e-7)),rows=Math.max(1,Math.ceil(height/th-1e-7));
+ const ids=new Uint8Array(cols*rows);
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)ids[j*cols+i]=setFace(page,i,j,rows,cols);
+ return {cols,rows,ids}
+}
+
+/* DS-SPATIAL-CLOSE */const initial=(idx)=>({
  wall:presetPages[idx][0],floor:presetPages[idx][1],steps:idx===3?63:presetPages[idx][2],
  wrap:idx===2||idx===7,zone:defaultZone[idx]
 });
@@ -2582,7 +2665,9 @@ function checkpoint(){
 function select(page){
  const s=chosen(),zone=s.zone,d=pageList.get(page);
  if(!d||!supports(t,zone,d))return;
- if(page!==s[zone]){checkpoint();s[zone]=page}
+ /* DS-SPATIAL-OPEN */
+if(!applyRoomSet(s,zone,page,t,checkpoint))
+/* DS-SPATIAL-CLOSE */if(page!==s[zone]){checkpoint();s[zone]=page}
  orig=false;about();apply()
 }
 function full(next){
@@ -2609,7 +2694,9 @@ function showRoom(next,forcedPage,placement=0){
   if(!supports(t,z,d))z=slots(t).find(k=>supports(t,k,d));
   if(z){
     const both=t!==7&&placement===2&&(d.group===1||d.group===2);
-    if(chosen()[z]!==forcedPage||(both&&chosen().wall!==forcedPage)){checkpoint();chosen()[z]=forcedPage;if(both)chosen().wall=forcedPage}
+    /* DS-SPATIAL-OPEN */
+if(!applyRoomSet(chosen(),z,forcedPage,t,checkpoint))
+/* DS-SPATIAL-CLOSE */if(chosen()[z]!==forcedPage||(both&&chosen().wall!==forcedPage)){checkpoint();chosen()[z]=forcedPage;if(both)chosen().wall=forcedPage}
     chosen().zone=z;
   }
  }
@@ -2719,7 +2806,7 @@ $('saveRoom').onclick=()=>{
 };
 /* DS-SPATIAL-OPEN */
 (()=>{
-const panelHTML="\u003cstyle>#hfFromRoom{color:#153f66}\n@media(max-width:740px){#hfFromRoom span,#hfFromRoom svg{display:none}}\n#hfStart,#hfPhotoStart{border:1px solid #173b5b;border-radius:9px;min-height:36px;font-size:13px;padding:7px 14px;letter-spacing:0;white-space:nowrap}\n#hfStart{margin-left:auto;background:#092e50;color:#fff}\n#hfStart svg{color:#ffad43}#hfPhotoStart{background:white;color:#0a345b;border-color:#d8e0e9}\n#showcase #dsTourLaunch{margin-left:0}\n#hf{--navy:#092d4e;--line:#e2e7ec;--ink:#152e44;--mute:#617388;--orange:#f79425;position:fixed;inset:0;z-index:51;background:#f8f9fa;color:var(--ink);display:flex;flex-direction:column;font:14px Studio,Arial,sans-serif;letter-spacing:0;isolation:isolate}\n#hf *{box-sizing:border-box}\n#hf button,#hf label{font-size:13px;letter-spacing:0}\n#hf button{transition:background-color .14s,color .14s,box-shadow .14s}\n#hf button:hover:not(:disabled){box-shadow:inset 0 0 0 1px #829bb2}\n#hf i{font-style:normal;display:inline-flex}\n#hf small{display:block;color:#6d7f91;font-size:10px;letter-spacing:.13em;font-weight:700;text-transform:uppercase}\n.hfbar,.hfactions,.hfmode,.hfsidehead,#hfTabs,#hfSelection,#hfAlign>div,#hfPhotoTools,#hfInspector>div{display:flex;align-items:center;gap:9px}\n.hfbar{height:67px;padding:0 19px;border-bottom:1px solid var(--line);background:white;justify-content:space-between;flex:none}\n.hfbar button,.hfsidehead button,#hfInspect,#hfInspector button{height:37px;min-width:37px;border-radius:9px}\n#hfBrand{width:166px;max-height:57px;object-fit:contain;margin-right:auto}\n.hfmode{padding:4px;background:#eef2f6;border-radius:11px;gap:3px}\n.hfmode button{padding:0 14px;color:#516577;height:34px}\n#hf .hfmode [aria-pressed=true]{background:white;box-shadow:0 1px 4px #0927471c;color:#11385f}\n#hf .hfmode [aria-pressed=true] svg{color:#cc6a0a}\n.hfactions{margin-left:auto}\n#hfDay{border:1px solid var(--line);padding:0 12px}\n#hfSave,#hfApply,#hfGuided{background:var(--navy);color:white;padding:0 14px}\n.hfmain{flex:1;display:flex;min-height:0;position:relative;overflow:hidden}\n#hfView{flex:1;position:relative;min-width:0;overflow:hidden;background:#dfe7ee;isolation:isolate}\n#hfWorld,#hfPhoto,#hfLoading,#hfFallback{width:100%;height:100%;display:block;position:absolute;inset:0}\n#hfWorld{cursor:grab;touch-action:none;outline:0}#hfWorld:active{cursor:grabbing}\n#hfNav,#hfControls{pointer-events:none;position:absolute;inset:0}\n#hfNav button,#hfCamera,#hfPad,.hfplace{pointer-events:auto}\n.hfplace,#hfMap,#hfCamera,#hfOpen,#hfPad,#hfHints,#hfMessage,.hfroute,#hfPhotoTools{position:absolute;box-shadow:0 4px 20px #001d361f;backdrop-filter:blur(14px)}\n.hfplace{left:18px;top:18px;border-radius:13px;z-index:3}\n#hfPlaces{background:#fffffff5;border-radius:13px;text-align:left;padding:10px 13px;gap:11px}\n#hfPlaces>svg{color:#cf6b0a}#hfPlaces i{margin-left:15px}\n#hfPlaces strong{display:block;font-size:16px;margin-top:2px;letter-spacing:-.02em}\n#hfList{position:absolute;left:0;top:calc(100% + 8px);width:269px;background:#fff;box-shadow:0 10px 30px #102a4033;max-height:min(55dvh,525px);overflow:auto;padding:8px;border-radius:12px}\n#hfList button{justify-content:flex-start;text-align:left;width:100%;padding:8px;border-radius:7px}\n#hfList small{margin:9px}\n#hfList button[aria-current=true]{color:#9f4f08;background:#fff1df}\n#hfMap{top:18px;right:18px;background:#0b243aeb;color:white;display:block;overflow:hidden;border-radius:13px;padding:7px}\n#hfMap canvas{display:block;width:154px;height:auto}\n#hfMap i{display:none}\n#hfMap.closed i{display:flex;padding:4px}#hfMap.closed canvas{display:none}\n#hfPad{width:110px;height:110px;left:20px;bottom:21px;background:#10283b69;touch-action:none;border:1px solid #ffffff9c;border-radius:50%;cursor:move;color:white}\n#hfPad i,#hfPad b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}\n#hfPad i{margin-top:-39px;transform-origin:50% 48px}\n#hfPad i:nth-child(2){transform:translate(-50%,-50%) rotate(90deg)}\n#hfPad i:nth-child(3){transform:translate(-50%,-50%) rotate(180deg)}\n#hfPad i:nth-child(4){transform:translate(-50%,-50%) rotate(-90deg)}\n#hfPad b{border-radius:50%;width:38px;height:38px;background:#fff;box-shadow:0 1px 5px #10375040}\n#hfCamera{right:18px;bottom:19px;display:grid;border-radius:11px;padding:3px;background:#fffffff1}\n#hfCamera button{width:37px;height:37px;border-radius:8px}\n.hfroute,#hfHints,#hfMessage,#hfPhotoTools{left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:30px}\n#hfRoute{bottom:69px;background:#fff4e3;color:#532e10;padding:12px 16px;font-size:14px;gap:10px;max-width:70%}\n#hfRoute i:first-child{color:#c65f08}\n#hfHints,#hfMessage{bottom:21px;background:#071e32d9;color:white;padding:11px 16px;font-size:12px}\n#hfHints em{border-left:1px solid #ffffff62;margin:0 11px}\n#hfHints b{font-size:11px;margin-right:4px}\n#hfMessage{z-index:8;bottom:144px;max-width:90%;text-align:center;white-space:normal;pointer-events:none}\n#hfOpen{top:19px;right:18px;padding:11px 14px;border-radius:10px;color:white;background:var(--navy)}\n#hfView:has(#hfOpen:not([hidden])) #hfMap{top:71px}\n#hfLoading,#hfFallback,#hfPhoto{display:flex;align-items:center;justify-content:center}\n#hfLoading,#hfFallback{z-index:4;background:#e8edf2ef;gap:12px;font-weight:bold}\n#hfLoading b{width:22px;height:22px;border:3px solid white;border-top-color:var(--orange);border-radius:50%;animation:hfspin 1s linear infinite}\n@keyframes hfspin{to{transform:rotate(1turn)}}\n#hfFallback{flex-direction:column;text-align:center;padding:25px}\n#hfGuided{height:39px;border-radius:9px}\n#hfSide{width:clamp(306px,25vw,375px);background:white;display:flex;flex-direction:column;min-height:0;z-index:5;border-left:1px solid var(--line)}\n.hfsidehead{padding:19px 18px 12px;justify-content:space-between}\n.hfsidehead small{color:#aa570c;margin-bottom:3px}\n#hfHeading{font-size:21px;letter-spacing:-.035em}\n#hfTabs{padding:0 15px;gap:6px;border-bottom:1px solid var(--line)}\n#hfTabs button{padding:10px 3px;flex:1;white-space:nowrap;color:var(--mute);font-size:12px;border-bottom:2px solid transparent}\n#hfTabs button[aria-pressed=true]{color:var(--navy);border-bottom-color:var(--orange)}\n#hfBody{overflow:auto;min-height:0;padding:15px 16px 30px;scrollbar-width:thin}\n#hfZones,#hfFaces,#hfVariants,#hfColors{display:flex;gap:6px;flex-wrap:wrap}\n#hfZones button,#hfVariants button,#hfFaces button,#hfRestore{flex:1;border-radius:8px;border:1px solid #d8e0e8;min-height:34px;padding:5px 9px;font-size:12px}\n#hfZones [aria-pressed=true],#hfVariants [aria-pressed=true],#hfFaces [aria-pressed=true]{background:#0a3458;color:white;border-color:#0a3458}\n#hfFaces{margin-bottom:10px}\n#hfSelection{padding:10px 0;margin:6px 0}\n#hfSelection div{flex:1;min-width:0}\n#hfSelection p,#hfAlign p,#hfCount{color:#617488;font-size:12px;margin:3px 0;line-height:1.4}\n#hfThumb{width:53px;height:46px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}\n#hfInspect{background:#eaf1f6;color:#09385c}\n#hfBody label{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px;font-weight:600}\n#hfBody input[type=range],#hfBody input[type=color],#hfBody input[type=checkbox]{appearance:auto;accent-color:#123e65;cursor:pointer}\n#hfBody input[type=range]{width:55%}\n#hfBody input[type=color]{height:36px;width:60px}\n#hfBody #hfRotateRow{justify-content:flex-start;font-weight:400;font-size:12px}\n#hfBody .hfsearch,#hfPattern,#hfMeasure input{padding:9px 10px;background:#f4f6f8;border-radius:7px;border:1px solid #e3e9ef}\n#hfBody .hfsearch{padding:7px 9px}\n.hfsearch input{flex:1;width:50%;font-weight:400}\n#hfTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px}\n#hfTiles button{display:block;text-align:left;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:4px}\n#hfTiles img{width:100%;aspect-ratio:1.67;object-fit:cover;display:block;border-radius:6px}\n#hfTiles b{display:block;padding:7px 4px 4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}\n#hfTiles [aria-pressed=true]{border-color:#eb8c2c;box-shadow:inset 0 0 0 1px #ed8c29;background:#fff8ec}\n#hfMeasure{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}\n#hfBody #hfMeasure label{display:grid;gap:5px;font-size:12px;margin:0}\n#hfMeasure input{width:100%;min-width:0}\n#hfApply{grid-column:1/-1;border-radius:7px;min-height:36px}\n#hfAlign,#hfWalls,#hfMeasure{margin-bottom:14px;padding-bottom:13px;border-bottom:1px solid var(--line)}\n#hfAlign p{margin:7px 0 13px}\n#hfAlign>div{justify-content:space-between}\n#hfBody #hfAlign>div label{margin:0}\n#hfResetPlane{font-size:11px;color:#075c8b}\n#hfVariants{margin:10px 0 20px}\n#hfBody #hfDecor label{margin:22px 0}\n#hfBody #hfDecor #hfPiece{margin-top:7px;font-size:16px}\n#hfColors button{width:31px;height:31px;border-radius:50%;box-shadow:inset 0 0 0 1px #152c412a}\n#hfColors button[aria-pressed=true]{outline:2px solid #123b5b;outline-offset:1px}\n#hfPhoto{background:#e9eff3;flex-direction:column;gap:12px}\n#hfPaper{position:relative;margin-bottom:48px;max-width:100%;max-height:100%}\n#hfPicture,#hfCorners,#hfCorners svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}\n#hfCorners svg{stroke:#ff9622;stroke-width:2;fill:#ffc06712;overflow:visible}\n#hfCorners button{width:23px;height:23px;border:3px solid white;border-radius:50%;background:#f79021;box-shadow:0 1px 5px #0007;position:absolute;transform:translate(-50%,-50%);cursor:move;touch-action:none}\n#hf #hfPickPhoto{display:flex;flex-direction:column;gap:13px;align-items:center;text-align:center;padding:35px 25px;border:1.5px dashed #9eb4c7;border-radius:17px;background:#ffffffae;cursor:pointer;max-width:90%}\n#hfPickPhoto svg{width:44px;height:44px;color:#b86714}\n#hfPickPhoto strong{font-size:21px}\n#hfPickPhoto span{line-height:1.6;color:#5b7082}\n#hfPickPhoto b{background:var(--navy);border-radius:8px;color:white;padding:11px 17px}\n#hfPhotoTools{bottom:15px;padding:5px 7px;background:white;gap:3px}\n#hfPhotoTools label,#hfPhotoTools button{cursor:pointer;font-weight:700;padding:7px 10px;border-radius:20px;font-size:12px}\n#hfInspector{position:absolute;inset:0;z-index:12;background:white;display:flex;flex-direction:column}\n#hfInspector>div{height:49px;justify-content:space-between;padding:0 18px}\n#hfDetail{width:100%;flex:1;border:0}\n@media(max-width:1080px){#hfBrand{width:124px}#hfHints{display:none}#hfRoute{bottom:38px}\n#hfMap canvas{width:122px}.hfbar{padding:0 11px}.hfmode button{padding:0 9px}}\n@media(max-width:880px){\n #hfBrand{display:none}#hfSave span{display:none}\n #hfSide{position:absolute;right:0;top:0;bottom:0;width:322px;box-shadow:-4px 0 20px #102c4722}\n #hfView:has(#hfOpen[hidden]){margin-right:322px}\n #hfNav #hfMap canvas{width:110px}\n #hfMap{top:74px}\n #hfPlaces{padding:8px;gap:6px}\n #hfPlaces strong{font-size:14px}\n #hfRoute{bottom:134px}\n #showcase h2{flex-wrap:wrap;gap:7px;font-size:15px}#hfPhotoStart,#hfStart{font-size:12px;padding:6px 9px}\n}\n@media(max-width:680px){\n #hf .hfbar{gap:4px;padding:6px;height:53px}\n .hfmode{gap:0;padding:2px}\n #hf .hfmode button{padding:0 8px;font-size:12px}\n .hfmode svg,#hfDay span{display:none}\n #hf .hfactions{gap:4px;margin-left:0}#hf .hfactions button,#hfBack{padding:0;min-width:33px}\n #hfSide{inset:auto 0 0 0;height:49%;width:100%;border-radius:16px 16px 0 0;border:0;box-shadow:0 -2px 14px #102c471f}\n #hfView:has(#hfOpen[hidden]){margin-right:0;height:51%}\n .hfsidehead{padding:6px 12px 2px}#hfKind{display:none}#hfHeading{font-size:16px}\n #hfBody{padding:9px 12px 34px}\n #hfTabs button{padding:7px 0}\n #hfTiles{grid-template-columns:repeat(3,minmax(0,1fr))}\n #hfPlaces strong{font-size:13px}\n #hfPlaces small{font-size:9px}\n .hfplace{top:9px;left:9px}#hfOpen{top:9px;right:9px}\n #hfMap,#hfView:has(#hfOpen:not([hidden])) #hfMap{right:9px;top:62px}\n #hfPad{left:9px;bottom:9px;transform:scale(.84);transform-origin:bottom left}\n #hfCamera{right:9px;bottom:9px}#hfCamera button{height:32px;width:32px}\n #hfRoute{bottom:112px;padding:9px 14px;font-size:12px}\n #hfView:has(#hfOpen[hidden]) :is(#hfRoute,#hfMap,#hfHints,#hfPad){display:none}\n #hfList{max-height:min(44dvh,300px)}\n #hfPhotoTools{bottom:4px}\n #hfPaper{max-height:calc(100% - 75px);margin-bottom:36px}\n #hf #hfPickPhoto{padding:15px}\n #showcase #dsTourLaunch{font-size:0;width:36px;min-height:34px}#showcase h2{justify-content:space-between}#hfStart{margin-left:0}#showcase #dsTourLaunch svg{width:17px}\n}\n@media(max-width:375px){#hf .hfmode button{padding:0 5px;font-size:11px}#hfBack{min-width:23px}}\n@media(max-height:525px){#hfRoute{bottom:22px}#hfHints,#hfMap{display:none}#hfCamera button{height:31px}#hfPad{transform:scale(.77);transform-origin:bottom left}}\u003c/style>\u003csection id=\"hf\" hidden aria-label=\"Walkthrough studio\" role=\"dialog\" aria-modal=\"true\">\n \u003cdiv class=\"hfbar\">\n  \u003cbutton id=\"hfBack\" title=\"Back to catalogue\" aria-label=\"Back to catalogue\" data-icon=\"back\">\u003c/button>\n  \u003cimg id=\"hfBrand\" alt=\"D.S. Sanitary\">\n  \u003cdiv class=\"hfmode\" aria-label=\"Design mode\">\n   \u003cbutton id=\"hfHouse\" data-icon=\"house\">360° House\u003c/button>\n   \u003cbutton id=\"hfCustom\" data-icon=\"size\">My room\u003c/button>\n   \u003cbutton id=\"hfOwn\" data-icon=\"photo\">My photo\u003c/button>\n  \u003c/div>\n  \u003cdiv class=\"hfactions\">\n   \u003cbutton id=\"hfDay\" aria-label=\"Change lighting\" title=\"Change lighting\">\u003c/button>\n   \u003cbutton id=\"hfSave\" data-icon=\"save\" aria-label=\"Save view\" title=\"Save this view\">\u003cspan>Save view\u003c/span>\u003c/button>\n  \u003c/div>\n \u003c/div>\n \u003cdiv class=\"hfmain\">\n  \u003cdiv id=\"hfView\">\n   \u003ccanvas id=\"hfWorld\" tabindex=\"0\" aria-label=\"3D view. Drag to turn, walk with WASD or the arrow keys.\">\u003c/canvas>\n   \u003cdiv id=\"hfNav\">\n    \u003cdiv class=\"hfplace\">\n     \u003cbutton id=\"hfPlaces\" data-icon=\"pin\" aria-expanded=\"false\">\u003cspan>\u003csmall id=\"hfLevel\">\u003c/small>\u003cstrong id=\"hfName\">\u003c/strong>\u003c/span>\u003ci data-icon=\"down\">\u003c/i>\u003c/button>\n     \u003cdiv id=\"hfList\" hidden>\u003c/div>\n    \u003c/div>\n    \u003cbutton id=\"hfMap\" aria-label=\"Show or hide floor plan\" title=\"Toggle floor plan\">\n     \u003ccanvas id=\"hfPlan\" width=\"392\" height=\"338\">\u003c/canvas>\u003ci data-icon=\"map\">\u003c/i>\n    \u003c/button>\n    \u003cbutton id=\"hfRoute\" class=\"hfroute\">\u003ci data-icon=\"walk\">\u003c/i>\u003cspan>\u003c/span>\u003ci data-icon=\"arrow\">\u003c/i>\u003c/button>\n   \u003c/div>\n   \u003cdiv id=\"hfControls\">\n    \u003cdiv id=\"hfPad\" aria-label=\"Drag to walk\">\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003cb>\u003c/b>\u003c/div>\n    \u003cdiv id=\"hfHints\">\u003cb>W A S D\u003c/b> Walk \u003cem>\u003c/em> Drag to look \u003cem>\u003c/em> Scroll to zoom\u003c/div>\n    \u003cdiv id=\"hfCamera\">\u003cbutton id=\"hfPlus\" aria-label=\"Zoom in\" data-icon=\"plus\">\u003c/button>\u003cbutton id=\"hfMinus\" aria-label=\"Zoom out\" data-icon=\"minus\">\u003c/button>\u003cbutton id=\"hfReset\" aria-label=\"Reset viewpoint\" title=\"Reset viewpoint\" data-icon=\"reset\">\u003c/button>\u003cbutton id=\"hfExpand\" data-icon=\"expand\" title=\"Full screen\" aria-label=\"Full screen\">\u003c/button>\u003c/div>\n   \u003c/div>\n   \u003cdiv id=\"hfPhoto\" hidden>\n    \u003cinput type=\"file\" hidden id=\"hfFile\" accept=\"image/jpeg,image/png,image/webp,image/avif\">\n    \u003cdiv id=\"hfPaper\" hidden>\n     \u003ccanvas id=\"hfPicture\">\u003c/canvas>\n     \u003cdiv id=\"hfCorners\">\n      \u003csvg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\">\u003cpolygon id=\"hfPolygon\" vector-effect=\"non-scaling-stroke\">\u003c/polygon>\u003c/svg>\n      \u003cbutton id=\"hfDot0\" aria-label=\"Top left corner\">\u003c/button>\u003cbutton id=\"hfDot1\" aria-label=\"Top right corner\">\u003c/button>\n      \u003cbutton id=\"hfDot2\" aria-label=\"Bottom right corner\">\u003c/button>\u003cbutton id=\"hfDot3\" aria-label=\"Bottom left corner\">\u003c/button>\n     \u003c/div>\n    \u003c/div>\n    \u003clabel id=\"hfPickPhoto\" for=\"hfFile\">\u003ci data-icon=\"photo\">\u003c/i>\u003cstrong>Try tiles on your photo\u003c/strong>\u003cspan>Choose a clear view of a wall or floor.\u003cbr>Your photo stays on this device.\u003c/span>\u003cb>Choose photo\u003c/b>\u003c/label>\n    \u003cdiv id=\"hfPhotoTools\" hidden>\u003clabel for=\"hfFile\">Replace\u003c/label>\u003cbutton id=\"hfHide\">\u003c/button>\u003cbutton id=\"hfCompare\">\u003c/button>\u003c/div>\n   \u003c/div>\n   \u003cbutton id=\"hfOpen\" data-icon=\"tune\">Design\u003c/button>\n   \u003cdiv id=\"hfMessage\" role=\"status\" hidden>\u003c/div>\n   \u003cdiv id=\"hfLoading\" hidden>\u003cb>\u003c/b>Preparing the 3D view\u003c/div>\n   \u003cdiv id=\"hfFallback\" hidden>\u003cstrong>3D view unavailable\u003c/strong>\u003cp>\u003c/p>\u003cbutton id=\"hfGuided\">Open guided views\u003c/button>\u003c/div>\n  \u003c/div>\n  \u003csection id=\"hfSide\">\n   \u003cdiv class=\"hfsidehead\">\u003cdiv>\u003csmall id=\"hfKind\">DESIGN\u003c/small>\u003ch2 id=\"hfHeading\">\u003c/h2>\u003c/div>\u003cbutton id=\"hfClosePanel\" title=\"Hide panel\" data-icon=\"close\" aria-label=\"Hide panel\">\u003c/button>\u003c/div>\n   \u003cdiv id=\"hfTabs\">\u003cbutton data-page=\"tiles\">Tiles\u003c/button>\u003cbutton data-page=\"walls\">Wall design\u003c/button>\u003cbutton data-page=\"decor\">Furniture\u003c/button>\u003c/div>\n   \u003cdiv id=\"hfBody\">\n    \u003cdiv id=\"hfMeasure\" hidden>\n     \u003clabel>Width\u003cinput id=\"hfWidth\" type=\"number\" min=\"8\" max=\"40\" step=\".1\">\u003c/label>\u003clabel>Length\u003cinput id=\"hfLength\" type=\"number\" min=\"9\" max=\"45\" step=\".1\">\u003c/label>\u003clabel>Height\u003cinput id=\"hfHeight\" type=\"number\" min=\"8\" max=\"18\" step=\".1\">\u003c/label>\n     \u003cbutton id=\"hfApply\">Apply size in feet\u003c/button>\n    \u003c/div>\n    \u003cdiv id=\"hfAlign\" hidden>\n     \u003cdiv>\u003clabel>\u003cinput type=\"checkbox\" id=\"hfOverlay\"> Apply to \u003cstrong id=\"hfPlane\">\u003c/strong>\u003c/label>\u003cbutton id=\"hfResetPlane\">Reset corners\u003c/button>\u003c/div>\n     \u003cp>Drag the four orange corners to fit the surface. Switch surfaces to align each one.\u003c/p>\n     \u003clabel>Opacity \u003cinput id=\"hfpower\" type=\"range\" min=\".2\" step=\".01\" max=\"1\" value=\".85\">\u003c/label>\n     \u003clabel>Tile scale \u003cinput id=\"hfscale\" type=\"range\" min=\".35\" step=\".05\" max=\"2.25\" value=\"1\">\u003c/label>\n    \u003c/div>\n    \u003cdiv id=\"hfDecor\" hidden>\n     \u003clabel id=\"hfPiece\">\u003c/label>\n     \u003cdiv id=\"hfVariants\">\u003cbutton data-variant=\"soft\">\u003c/button>\u003cbutton data-variant=\"square\">\u003c/button>\u003cbutton data-variant=\"none\">Remove\u003c/button>\u003c/div>\n     \u003clabel>Colour\u003cinput id=\"hfFabric\" type=\"color\">\u003c/label>\n     \u003clabel>Left / right\u003cinput id=\"hfDx\" type=\"range\" min=\"-5\" max=\"5\" step=\".25\">\u003c/label>\n     \u003clabel>Back / front\u003cinput id=\"hfDz\" type=\"range\" min=\"-4\" max=\"4\" step=\".25\">\u003c/label>\n     \u003clabel>Rotate\u003cinput id=\"hfRot\" type=\"range\" min=\"-35\" max=\"35\" step=\"5\">\u003c/label>\n     \u003cbutton id=\"hfRestore\">Restore furniture\u003c/button>\n    \u003c/div>\n    \u003cdiv id=\"hfWalls\" hidden>\n     \u003clabel>Layout\u003cselect id=\"hfPattern\">\u003coption value=\"plain\">Full tile\u003c/option>\u003coption value=\"stripe\">Decorative strip\u003c/option>\u003coption value=\"mix\">Two tiles + border\u003c/option>\u003coption value=\"half\">Tile + paint\u003c/option>\u003coption value=\"paint\">Paint only\u003c/option>\u003c/select>\u003c/label>\n     \u003clabel id=\"hfBandRow\">Split height \u003cinput id=\"hfBand\" type=\"range\" min=\".45\" max=\"2.1\" step=\".05\">\u003c/label>\n     \u003clabel id=\"hfThickRow\">Border width \u003cinput id=\"hfThick\" type=\"range\" min=\".05\" max=\".35\" step=\".025\">\u003c/label>\n     \u003clabel id=\"hfPaintRow\">Wall paint \u003cinput id=\"hfPaint\" type=\"color\">\u003c/label>\n     \u003cdiv id=\"hfColors\">\u003c/div>\n    \u003c/div>\n    \u003cdiv id=\"hfMaterials\">\n     \u003cdiv id=\"hfZones\">\u003c/div>\n     \u003cdiv id=\"hfSelection\">\u003cimg alt=\"\" id=\"hfThumb\">\u003cdiv>\u003cb id=\"hfCode\">\u003c/b>\u003cp id=\"hfFinish\">\u003c/p>\u003c/div>\u003cbutton id=\"hfInspect\" data-icon=\"zoom\" title=\"Inspect tile in 3D\" aria-label=\"Inspect tile in 3D\">\u003c/button>\u003c/div>\n     \u003cdiv id=\"hfFaces\">\u003c/div>\n     \u003clabel id=\"hfRotateRow\">\u003cinput type=\"checkbox\" id=\"hfTurn\"> Rotate floor layout 90°\u003c/label>\n     \u003clabel class=\"hfsearch\">\u003ci data-icon=\"search\">\u003c/i>\u003cinput id=\"hfFilter\" placeholder=\"Search tiles or finishes\" aria-label=\"Search tiles or finishes\">\u003cspan id=\"hfCount\">\u003c/span>\u003c/label>\n     \u003cdiv id=\"hfTiles\">\u003c/div>\n    \u003c/div>\n   \u003c/div>\n  \u003c/section>\n \u003c/div>\n \u003csection id=\"hfInspector\" hidden>\u003cdiv>\u003cbutton id=\"hfInspectBack\" data-icon=\"back\">Back to design\u003c/button>\u003cstrong>\u003c/strong>\u003c/div>\u003ciframe id=\"hfDetail\" title=\"Surface inspection\">\u003c/iframe>\u003c/section>\n\u003c/section>";
+const panelHTML="\u003cstyle>#hfFromRoom{color:#153f66}\n@media(max-width:740px){#hfFromRoom span,#hfFromRoom svg{display:none}}\n#hfStart,#hfPhotoStart{border:1px solid #173b5b;border-radius:9px;min-height:36px;font-size:13px;padding:7px 14px;letter-spacing:0;white-space:nowrap}\n#hfStart{margin-left:auto;background:#092e50;color:#fff}\n#hfStart svg{color:#ffad43}#hfPhotoStart{background:white;color:#0a345b;border-color:#d8e0e9}\n#showcase #dsTourLaunch{margin-left:0}\n#hf{--navy:#092d4e;--line:#e2e7ec;--ink:#152e44;--mute:#617388;--orange:#f79425;position:fixed;inset:0;z-index:51;background:#f8f9fa;color:var(--ink);display:flex;flex-direction:column;font:14px Studio,Arial,sans-serif;letter-spacing:0;isolation:isolate}\n#hf *{box-sizing:border-box}\n#hf button,#hf label{font-size:13px;letter-spacing:0}\n#hf button{transition:background-color .14s,color .14s,box-shadow .14s}\n#hf button:hover:not(:disabled){box-shadow:inset 0 0 0 1px #829bb2}\n#hf i{font-style:normal;display:inline-flex}\n#hf small{display:block;color:#6d7f91;font-size:10px;letter-spacing:.13em;font-weight:700;text-transform:uppercase}\n.hfbar,.hfactions,.hfmode,.hfsidehead,#hfTabs,#hfSelection,#hfAlign>div,#hfPhotoTools,#hfInspector>div{display:flex;align-items:center;gap:9px}\n.hfbar{height:67px;padding:0 19px;border-bottom:1px solid var(--line);background:white;justify-content:space-between;flex:none}\n.hfbar button,.hfsidehead button,#hfInspect,#hfInspector button{height:37px;min-width:37px;border-radius:9px}\n#hfBrand{width:166px;max-height:57px;object-fit:contain;margin-right:auto}\n.hfmode{padding:4px;background:#eef2f6;border-radius:11px;gap:3px}\n.hfmode button{padding:0 14px;color:#516577;height:34px}\n#hf .hfmode [aria-pressed=true]{background:white;box-shadow:0 1px 4px #0927471c;color:#11385f}\n#hf .hfmode [aria-pressed=true] svg{color:#cc6a0a}\n.hfactions{margin-left:auto}\n#hfDay{border:1px solid var(--line);padding:0 12px}\n#hfSave,#hfApply,#hfGuided{background:var(--navy);color:white;padding:0 14px}\n.hfmain{flex:1;display:flex;min-height:0;position:relative;overflow:hidden}\n#hfView{flex:1;position:relative;min-width:0;overflow:hidden;background:#dfe7ee;isolation:isolate}\n#hfWorld,#hfPhoto,#hfLoading,#hfFallback{width:100%;height:100%;display:block;position:absolute;inset:0}\n#hfWorld{cursor:grab;touch-action:none;outline:0}#hfWorld:active{cursor:grabbing}\n#hfNav,#hfControls{pointer-events:none;position:absolute;inset:0}\n#hfNav button,#hfCamera,#hfPad,.hfplace{pointer-events:auto}\n.hfplace,#hfMap,#hfCamera,#hfOpen,#hfPad,#hfHints,#hfMessage,.hfroute,#hfPhotoTools{position:absolute;box-shadow:0 4px 20px #001d361f;backdrop-filter:blur(14px)}\n.hfplace{left:18px;top:18px;border-radius:13px;z-index:3}\n#hfPlaces{background:#fffffff5;border-radius:13px;text-align:left;padding:10px 13px;gap:11px}\n#hfPlaces>svg{color:#cf6b0a}#hfPlaces i{margin-left:15px}\n#hfPlaces strong{display:block;font-size:16px;margin-top:2px;letter-spacing:-.02em}\n#hfList{position:absolute;left:0;top:calc(100% + 8px);width:269px;background:#fff;box-shadow:0 10px 30px #102a4033;max-height:min(55dvh,525px);overflow:auto;padding:8px;border-radius:12px}\n#hfList button{justify-content:flex-start;text-align:left;width:100%;padding:8px;border-radius:7px}\n#hfList small{margin:9px}\n#hfList button[aria-current=true]{color:#9f4f08;background:#fff1df}\n#hfMap{top:18px;right:18px;background:#0b243aeb;color:white;display:block;overflow:hidden;border-radius:13px;padding:7px}\n#hfMap canvas{display:block;width:154px;height:auto}\n#hfMap i{display:none}\n#hfMap.closed i{display:flex;padding:4px}#hfMap.closed canvas{display:none}\n#hfPad{width:110px;height:110px;left:20px;bottom:21px;background:#10283b69;touch-action:none;border:1px solid #ffffff9c;border-radius:50%;cursor:move;color:white}\n#hfPad i,#hfPad b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}\n#hfPad i{margin-top:-39px;transform-origin:50% 48px}\n#hfPad i:nth-child(2){transform:translate(-50%,-50%) rotate(90deg)}\n#hfPad i:nth-child(3){transform:translate(-50%,-50%) rotate(180deg)}\n#hfPad i:nth-child(4){transform:translate(-50%,-50%) rotate(-90deg)}\n#hfPad b{border-radius:50%;width:38px;height:38px;background:#fff;box-shadow:0 1px 5px #10375040}\n#hfCamera{right:18px;bottom:19px;display:grid;border-radius:11px;padding:3px;background:#fffffff1}\n#hfCamera button{width:37px;height:37px;border-radius:8px}\n.hfroute,#hfHints,#hfMessage,#hfPhotoTools{left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:30px}\n#hfRoute{bottom:69px;background:#fff4e3;color:#532e10;padding:12px 16px;font-size:14px;gap:10px;max-width:70%}\n#hfRoute i:first-child{color:#c65f08}\n#hfHints,#hfMessage{bottom:21px;background:#071e32d9;color:white;padding:11px 16px;font-size:12px}\n#hfHints em{border-left:1px solid #ffffff62;margin:0 11px}\n#hfHints b{font-size:11px;margin-right:4px}\n#hfMessage{z-index:8;bottom:144px;max-width:90%;text-align:center;white-space:normal;pointer-events:none}\n#hfOpen{top:19px;right:18px;padding:11px 14px;border-radius:10px;color:white;background:var(--navy)}\n#hfView:has(#hfOpen:not([hidden])) #hfMap{top:71px}\n#hfLoading,#hfFallback,#hfPhoto{display:flex;align-items:center;justify-content:center}\n#hfLoading,#hfFallback{z-index:4;background:#e8edf2ef;gap:12px;font-weight:bold}\n#hfLoading b{width:22px;height:22px;border:3px solid white;border-top-color:var(--orange);border-radius:50%;animation:hfspin 1s linear infinite}\n@keyframes hfspin{to{transform:rotate(1turn)}}\n#hfFallback{flex-direction:column;text-align:center;padding:25px}\n#hfGuided{height:39px;border-radius:9px}\n#hfSide{width:clamp(306px,25vw,375px);background:white;display:flex;flex-direction:column;min-height:0;z-index:5;border-left:1px solid var(--line)}\n.hfsidehead{padding:19px 18px 12px;justify-content:space-between}\n.hfsidehead small{color:#aa570c;margin-bottom:3px}\n#hfHeading{font-size:21px;letter-spacing:-.035em}\n#hfTabs{padding:0 15px;gap:6px;border-bottom:1px solid var(--line)}\n#hfTabs button{padding:10px 3px;flex:1;white-space:nowrap;color:var(--mute);font-size:12px;border-bottom:2px solid transparent}\n#hfTabs button[aria-pressed=true]{color:var(--navy);border-bottom-color:var(--orange)}\n#hfBody{overflow:auto;min-height:0;padding:15px 16px 30px;scrollbar-width:thin}\n#hfZones,#hfFaces,#hfVariants,#hfColors{display:flex;gap:6px;flex-wrap:wrap}\n#hfZones button,#hfVariants button,#hfFaces button,#hfRestore{flex:1;border-radius:8px;border:1px solid #d8e0e8;min-height:34px;padding:5px 9px;font-size:12px}\n#hfZones [aria-pressed=true],#hfVariants [aria-pressed=true],#hfFaces [aria-pressed=true]{background:#0a3458;color:white;border-color:#0a3458}\n#hfFaces{margin-bottom:10px}\n#hfSelection{padding:10px 0;margin:6px 0}\n#hfSelection div{flex:1;min-width:0}\n#hfSelection p,#hfAlign p,#hfCount{color:#617488;font-size:12px;margin:3px 0;line-height:1.4}\n#hfThumb{width:53px;height:46px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}\n#hfInspect{background:#eaf1f6;color:#09385c}\n#hfBody label{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px;font-weight:600}\n#hfBody input[type=range],#hfBody input[type=color],#hfBody input[type=checkbox]{appearance:auto;accent-color:#123e65;cursor:pointer}\n#hfBody input[type=range]{width:55%}\n#hfBody input[type=color]{height:36px;width:60px}\n#hfBody #hfRotateRow{justify-content:flex-start;font-weight:400;font-size:12px}\n#hfBody .hfsearch,#hfPattern,#hfMeasure input{padding:9px 10px;background:#f4f6f8;border-radius:7px;border:1px solid #e3e9ef}\n#hfBody .hfsearch{padding:7px 9px}\n.hfsearch input{flex:1;width:50%;font-weight:400}\n#hfTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px}\n#hfTiles button{display:block;text-align:left;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:4px}\n#hfTiles img{width:100%;aspect-ratio:1.67;object-fit:cover;display:block;border-radius:6px}\n#hfTiles b{display:block;padding:7px 4px 4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}\n#hfTiles [aria-pressed=true]{border-color:#eb8c2c;box-shadow:inset 0 0 0 1px #ed8c29;background:#fff8ec}\n#hfMeasure{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}\n#hfBody #hfMeasure label{display:grid;gap:5px;font-size:12px;margin:0}\n#hfMeasure input{width:100%;min-width:0}\n#hfApply{grid-column:1/-1;border-radius:7px;min-height:36px}\n#hfAlign,#hfWalls,#hfMeasure{margin-bottom:14px;padding-bottom:13px;border-bottom:1px solid var(--line)}\n#hfAlign p{margin:7px 0 13px}\n#hfAlign>div{justify-content:space-between}\n#hfBody #hfAlign>div label{margin:0}\n#hfResetPlane{font-size:11px;color:#075c8b}\n#hfVariants{margin:10px 0 20px}\n#hfBody #hfDecor label{margin:22px 0}\n#hfBody #hfDecor #hfPiece{margin-top:7px;font-size:16px}\n#hfColors button{width:31px;height:31px;border-radius:50%;box-shadow:inset 0 0 0 1px #152c412a}\n#hfColors button[aria-pressed=true]{outline:2px solid #123b5b;outline-offset:1px}\n#hfPhoto{background:#e9eff3;flex-direction:column;gap:12px}\n#hfPaper{position:relative;margin-bottom:48px;max-width:100%;max-height:100%}\n#hfPicture,#hfCorners,#hfCorners svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}\n#hfCorners svg{stroke:#ff9622;stroke-width:2;fill:#ffc06712;overflow:visible}\n#hfCorners button{width:23px;height:23px;border:3px solid white;border-radius:50%;background:#f79021;box-shadow:0 1px 5px #0007;position:absolute;transform:translate(-50%,-50%);cursor:move;touch-action:none}\n#hf #hfPickPhoto{display:flex;flex-direction:column;gap:13px;align-items:center;text-align:center;padding:35px 25px;border:1.5px dashed #9eb4c7;border-radius:17px;background:#ffffffae;cursor:pointer;max-width:90%}\n#hfPickPhoto svg{width:44px;height:44px;color:#b86714}\n#hfPickPhoto strong{font-size:21px}\n#hfPickPhoto span{line-height:1.6;color:#5b7082}\n#hfPickPhoto b{background:var(--navy);border-radius:8px;color:white;padding:11px 17px}\n#hfPhotoTools{bottom:15px;padding:5px 7px;background:white;gap:3px}\n#hfPhotoTools label,#hfPhotoTools button{cursor:pointer;font-weight:700;padding:7px 10px;border-radius:20px;font-size:12px}\n#hfInspector{position:absolute;inset:0;z-index:12;background:white;display:flex;flex-direction:column}\n#hfInspector>div{height:49px;justify-content:space-between;padding:0 18px}\n#hfDetail{width:100%;flex:1;border:0}\n@media(max-width:1080px){#hfBrand{width:124px}#hfHints{display:none}#hfRoute{bottom:38px}\n#hfMap canvas{width:122px}.hfbar{padding:0 11px}.hfmode button{padding:0 9px}}\n@media(max-width:880px){\n #hfBrand{display:none}#hfSave span{display:none}\n #hfSide{position:absolute;right:0;top:0;bottom:0;width:322px;box-shadow:-4px 0 20px #102c4722}\n #hfView:has(#hfOpen[hidden]){margin-right:322px}\n #hfNav #hfMap canvas{width:110px}\n #hfMap{top:74px}\n #hfPlaces{padding:8px;gap:6px}\n #hfPlaces strong{font-size:14px}\n #hfRoute{bottom:134px}\n #showcase h2{flex-wrap:wrap;gap:7px;font-size:15px}#hfPhotoStart,#hfStart{font-size:12px;padding:6px 9px}\n}\n@media(max-width:680px){\n #hf .hfbar{gap:4px;padding:6px;height:53px}\n .hfmode{gap:0;padding:2px}\n #hf .hfmode button{padding:0 8px;font-size:12px}\n .hfmode svg,#hfDay span{display:none}\n #hf .hfactions{gap:4px;margin-left:0}#hf .hfactions button,#hfBack{padding:0;min-width:33px}\n #hfSide{inset:auto 0 0 0;height:49%;width:100%;border-radius:16px 16px 0 0;border:0;box-shadow:0 -2px 14px #102c471f}\n #hfView:has(#hfOpen[hidden]){margin-right:0;height:51%}\n .hfsidehead{padding:6px 12px 2px}#hfKind{display:none}#hfHeading{font-size:16px}\n #hfBody{padding:9px 12px 34px}\n #hfTabs button{padding:7px 0}\n #hfTiles{grid-template-columns:repeat(3,minmax(0,1fr))}\n #hfPlaces strong{font-size:13px}\n #hfPlaces small{font-size:9px}\n .hfplace{top:9px;left:9px}#hfOpen{top:9px;right:9px}\n #hfMap,#hfView:has(#hfOpen:not([hidden])) #hfMap{right:9px;top:62px}\n #hfPad{left:9px;bottom:9px;transform:scale(.84);transform-origin:bottom left}\n #hfCamera{right:9px;bottom:9px}#hfCamera button{height:32px;width:32px}\n #hfRoute{bottom:112px;padding:9px 14px;font-size:12px}\n #hfView:has(#hfOpen[hidden]) :is(#hfRoute,#hfMap,#hfHints,#hfPad){display:none}\n #hfList{max-height:min(44dvh,300px)}\n #hfPhotoTools{bottom:4px}\n #hfPaper{max-height:calc(100% - 75px);margin-bottom:36px}\n #hf #hfPickPhoto{padding:15px}\n #showcase #dsTourLaunch{font-size:0;width:36px;min-height:34px}#showcase h2{justify-content:space-between}#hfStart{margin-left:0}#showcase #dsTourLaunch svg{width:17px}\n}\n@media(max-width:375px){#hf .hfmode button{padding:0 5px;font-size:11px}#hfBack{min-width:23px}}\n@media(max-height:525px){#hfRoute{bottom:22px}#hfHints,#hfMap{display:none}#hfCamera button{height:31px}#hfPad{transform:scale(.77);transform-origin:bottom left}}#hfTiles button{position:relative}\n#hfTiles .hfBadge{position:absolute;top:8px;left:8px;background:#082f51ee;color:white;border-radius:5px;font-size:10px;padding:3px 6px}\n#hfFaces:empty{display:none}\n#hfFaces button{white-space:nowrap;min-height:31px;padding:5px 8px}\n#hfFaces .hfAll{flex-basis:100%;border-color:#d8e4ed;background:#f3f7fa}\n#hfFaces .hfAll[aria-pressed=true]{background:#09365d;color:#fff}\n#hfFaces .hfAll[aria-pressed=true]::before{content:\"✓\";color:#ffbc6e}\n#hfSetInfo{font-size:12px;line-height:1.4;color:#235d4c;margin:4px 0 12px}\n\u003c/style>\u003csection id=\"hf\" hidden aria-label=\"Walkthrough studio\" role=\"dialog\" aria-modal=\"true\">\n \u003cdiv class=\"hfbar\">\n  \u003cbutton id=\"hfBack\" title=\"Back to catalogue\" aria-label=\"Back to catalogue\" data-icon=\"back\">\u003c/button>\n  \u003cimg id=\"hfBrand\" alt=\"D.S. Sanitary\">\n  \u003cdiv class=\"hfmode\" aria-label=\"Design mode\">\n   \u003cbutton id=\"hfHouse\" data-icon=\"house\">360° House\u003c/button>\n   \u003cbutton id=\"hfCustom\" data-icon=\"size\">My room\u003c/button>\n   \u003cbutton id=\"hfOwn\" data-icon=\"photo\">My photo\u003c/button>\n  \u003c/div>\n  \u003cdiv class=\"hfactions\">\n   \u003cbutton id=\"hfDay\" aria-label=\"Change lighting\" title=\"Change lighting\">\u003c/button>\n   \u003cbutton id=\"hfSave\" data-icon=\"save\" aria-label=\"Save view\" title=\"Save this view\">\u003cspan>Save view\u003c/span>\u003c/button>\n  \u003c/div>\n \u003c/div>\n \u003cdiv class=\"hfmain\">\n  \u003cdiv id=\"hfView\">\n   \u003ccanvas id=\"hfWorld\" tabindex=\"0\" aria-label=\"3D view. Drag to turn, walk with WASD or the arrow keys.\">\u003c/canvas>\n   \u003cdiv id=\"hfNav\">\n    \u003cdiv class=\"hfplace\">\n     \u003cbutton id=\"hfPlaces\" data-icon=\"pin\" aria-expanded=\"false\">\u003cspan>\u003csmall id=\"hfLevel\">\u003c/small>\u003cstrong id=\"hfName\">\u003c/strong>\u003c/span>\u003ci data-icon=\"down\">\u003c/i>\u003c/button>\n     \u003cdiv id=\"hfList\" hidden>\u003c/div>\n    \u003c/div>\n    \u003cbutton id=\"hfMap\" aria-label=\"Show or hide floor plan\" title=\"Toggle floor plan\">\n     \u003ccanvas id=\"hfPlan\" width=\"392\" height=\"338\">\u003c/canvas>\u003ci data-icon=\"map\">\u003c/i>\n    \u003c/button>\n    \u003cbutton id=\"hfRoute\" class=\"hfroute\">\u003ci data-icon=\"walk\">\u003c/i>\u003cspan>\u003c/span>\u003ci data-icon=\"arrow\">\u003c/i>\u003c/button>\n   \u003c/div>\n   \u003cdiv id=\"hfControls\">\n    \u003cdiv id=\"hfPad\" aria-label=\"Drag to walk\">\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003ci data-icon=\"up\">\u003c/i>\u003cb>\u003c/b>\u003c/div>\n    \u003cdiv id=\"hfHints\">\u003cb>W A S D\u003c/b> Walk \u003cem>\u003c/em> Drag to look \u003cem>\u003c/em> Scroll to zoom\u003c/div>\n    \u003cdiv id=\"hfCamera\">\u003cbutton id=\"hfPlus\" aria-label=\"Zoom in\" data-icon=\"plus\">\u003c/button>\u003cbutton id=\"hfMinus\" aria-label=\"Zoom out\" data-icon=\"minus\">\u003c/button>\u003cbutton id=\"hfReset\" aria-label=\"Reset viewpoint\" title=\"Reset viewpoint\" data-icon=\"reset\">\u003c/button>\u003cbutton id=\"hfExpand\" data-icon=\"expand\" title=\"Full screen\" aria-label=\"Full screen\">\u003c/button>\u003c/div>\n   \u003c/div>\n   \u003cdiv id=\"hfPhoto\" hidden>\n    \u003cinput type=\"file\" hidden id=\"hfFile\" accept=\"image/jpeg,image/png,image/webp,image/avif\">\n    \u003cdiv id=\"hfPaper\" hidden>\n     \u003ccanvas id=\"hfPicture\">\u003c/canvas>\n     \u003cdiv id=\"hfCorners\">\n      \u003csvg viewBox=\"0 0 100 100\" preserveAspectRatio=\"none\">\u003cpolygon id=\"hfPolygon\" vector-effect=\"non-scaling-stroke\">\u003c/polygon>\u003c/svg>\n      \u003cbutton id=\"hfDot0\" aria-label=\"Top left corner\">\u003c/button>\u003cbutton id=\"hfDot1\" aria-label=\"Top right corner\">\u003c/button>\n      \u003cbutton id=\"hfDot2\" aria-label=\"Bottom right corner\">\u003c/button>\u003cbutton id=\"hfDot3\" aria-label=\"Bottom left corner\">\u003c/button>\n     \u003c/div>\n    \u003c/div>\n    \u003clabel id=\"hfPickPhoto\" for=\"hfFile\">\u003ci data-icon=\"photo\">\u003c/i>\u003cstrong>Try tiles on your photo\u003c/strong>\u003cspan>Choose a clear view of a wall or floor.\u003cbr>Your photo stays on this device.\u003c/span>\u003cb>Choose photo\u003c/b>\u003c/label>\n    \u003cdiv id=\"hfPhotoTools\" hidden>\u003clabel for=\"hfFile\">Replace\u003c/label>\u003cbutton id=\"hfHide\">\u003c/button>\u003cbutton id=\"hfCompare\">\u003c/button>\u003c/div>\n   \u003c/div>\n   \u003cbutton id=\"hfOpen\" data-icon=\"tune\">Design\u003c/button>\n   \u003cdiv id=\"hfMessage\" role=\"status\" hidden>\u003c/div>\n   \u003cdiv id=\"hfLoading\" hidden>\u003cb>\u003c/b>Preparing the 3D view\u003c/div>\n   \u003cdiv id=\"hfFallback\" hidden>\u003cstrong>3D view unavailable\u003c/strong>\u003cp>\u003c/p>\u003cbutton id=\"hfGuided\">Open guided views\u003c/button>\u003c/div>\n  \u003c/div>\n  \u003csection id=\"hfSide\">\n   \u003cdiv class=\"hfsidehead\">\u003cdiv>\u003csmall id=\"hfKind\">DESIGN\u003c/small>\u003ch2 id=\"hfHeading\">\u003c/h2>\u003c/div>\u003cbutton id=\"hfClosePanel\" title=\"Hide panel\" data-icon=\"close\" aria-label=\"Hide panel\">\u003c/button>\u003c/div>\n   \u003cdiv id=\"hfTabs\">\u003cbutton data-page=\"tiles\">Tiles\u003c/button>\u003cbutton data-page=\"walls\">Wall design\u003c/button>\u003cbutton data-page=\"decor\">Furniture\u003c/button>\u003c/div>\n   \u003cdiv id=\"hfBody\">\n    \u003cdiv id=\"hfMeasure\" hidden>\n     \u003clabel>Width\u003cinput id=\"hfWidth\" type=\"number\" min=\"8\" max=\"40\" step=\".1\">\u003c/label>\u003clabel>Length\u003cinput id=\"hfLength\" type=\"number\" min=\"9\" max=\"45\" step=\".1\">\u003c/label>\u003clabel>Height\u003cinput id=\"hfHeight\" type=\"number\" min=\"8\" max=\"18\" step=\".1\">\u003c/label>\n     \u003cbutton id=\"hfApply\">Apply size in feet\u003c/button>\n    \u003c/div>\n    \u003cdiv id=\"hfAlign\" hidden>\n     \u003cdiv>\u003clabel>\u003cinput type=\"checkbox\" id=\"hfOverlay\"> Apply to \u003cstrong id=\"hfPlane\">\u003c/strong>\u003c/label>\u003cbutton id=\"hfResetPlane\">Reset corners\u003c/button>\u003c/div>\n     \u003cp>Drag the four orange corners to fit the surface. Switch surfaces to align each one.\u003c/p>\n     \u003clabel>Opacity \u003cinput id=\"hfpower\" type=\"range\" min=\".2\" step=\".01\" max=\"1\" value=\".85\">\u003c/label>\n     \u003clabel>Tile scale \u003cinput id=\"hfscale\" type=\"range\" min=\".35\" step=\".05\" max=\"2.25\" value=\"1\">\u003c/label>\n    \u003c/div>\n    \u003cdiv id=\"hfDecor\" hidden>\n     \u003clabel id=\"hfPiece\">\u003c/label>\n     \u003cdiv id=\"hfVariants\">\u003cbutton data-variant=\"soft\">\u003c/button>\u003cbutton data-variant=\"square\">\u003c/button>\u003cbutton data-variant=\"none\">Remove\u003c/button>\u003c/div>\n     \u003clabel>Colour\u003cinput id=\"hfFabric\" type=\"color\">\u003c/label>\n     \u003clabel>Left / right\u003cinput id=\"hfDx\" type=\"range\" min=\"-5\" max=\"5\" step=\".25\">\u003c/label>\n     \u003clabel>Back / front\u003cinput id=\"hfDz\" type=\"range\" min=\"-4\" max=\"4\" step=\".25\">\u003c/label>\n     \u003clabel>Rotate\u003cinput id=\"hfRot\" type=\"range\" min=\"-35\" max=\"35\" step=\"5\">\u003c/label>\n     \u003cbutton id=\"hfRestore\">Restore furniture\u003c/button>\n    \u003c/div>\n    \u003cdiv id=\"hfWalls\" hidden>\n     \u003clabel>Layout\u003cselect id=\"hfPattern\">\u003coption id=\"hfSetMode\" value=\"set\">Full set\u003c/option>\u003coption value=\"plain\">Single tile\u003c/option>\u003coption value=\"stripe\">Decorative strip\u003c/option>\u003coption value=\"mix\">Two tiles + border\u003c/option>\u003coption value=\"half\">Tile + paint\u003c/option>\u003coption value=\"paint\">Paint only\u003c/option>\u003c/select>\u003c/label>\n     \u003clabel id=\"hfBandRow\">Split height \u003cinput id=\"hfBand\" type=\"range\" min=\".45\" max=\"2.1\" step=\".05\">\u003c/label>\n     \u003clabel id=\"hfThickRow\">Border width \u003cinput id=\"hfThick\" type=\"range\" min=\".05\" max=\".35\" step=\".025\">\u003c/label>\n     \u003clabel id=\"hfPaintRow\">Wall paint \u003cinput id=\"hfPaint\" type=\"color\">\u003c/label>\n     \u003cdiv id=\"hfColors\">\u003c/div>\n    \u003c/div>\n    \u003cdiv id=\"hfMaterials\">\n     \u003cdiv id=\"hfZones\">\u003c/div>\n     \u003cdiv id=\"hfSelection\">\u003cimg alt=\"\" id=\"hfThumb\">\u003cdiv>\u003cb id=\"hfCode\">\u003c/b>\u003cp id=\"hfFinish\">\u003c/p>\u003c/div>\u003cbutton id=\"hfInspect\" data-icon=\"zoom\" title=\"Inspect tile in 3D\" aria-label=\"Inspect tile in 3D\">\u003c/button>\u003c/div>\n     \u003cdiv id=\"hfFaces\">\u003c/div>\n     \u003cp id=\"hfSetInfo\" role=\"status\" hidden>\u003c/p>\n     \u003clabel id=\"hfRotateRow\">\u003cinput type=\"checkbox\" id=\"hfTurn\"> Rotate floor layout 90°\u003c/label>\n     \u003clabel class=\"hfsearch\">\u003ci data-icon=\"search\">\u003c/i>\u003cinput id=\"hfFilter\" placeholder=\"Search tiles or finishes\" aria-label=\"Search tiles or finishes\">\u003cspan id=\"hfCount\">\u003c/span>\u003c/label>\n     \u003cdiv id=\"hfTiles\">\u003c/div>\n    \u003c/div>\n   \u003c/div>\n  \u003c/section>\n \u003c/div>\n \u003csection id=\"hfInspector\" hidden>\u003cdiv>\u003cbutton id=\"hfInspectBack\" data-icon=\"back\">Back to design\u003c/button>\u003cstrong>\u003c/strong>\u003c/div>\u003ciframe id=\"hfDetail\" title=\"Surface inspection\">\u003c/iframe>\u003c/section>\n\u003c/section>";
 
 // tour/plan.js
 // Units match the original designer. One unit = 150 mm. The camera looks
@@ -2752,8 +2839,9 @@ const measure=()=>[dims.width*2.032,dims.length*2.032,dims.height*2.032];
 const defaults=id=>({wall:areas[id][6],floor:areas[id][7],accent:20,border:16,steps:63,
  wallFace:0,accentFace:0,borderFace:0,style:'plain',band:1.2,thick:.15,paint:'#e6dac6',fabric:id==='garage'?'#37586b':id==='dining'?'#927052':'#41605a',furn:'soft',dx:0,dz:0,rot:0,turn:false});
 const decor=Object.fromEntries(Object.keys(areas).map(k=>[k,defaults(k)]));
-for(const id of ['kitchen','shrine','bath']){
- const cfg=decor[id];cfg.style='stripe';cfg.accent=cfg.wall;cfg.accentFace=1;cfg.band=1.41;
+for(const cfg of Object.values(decor)){
+ choosePrint(cfg,'floor',cfg.floor,false);
+ choosePrint(cfg,'wall',cfg.wall,false)
 }
 let room='street',cam={},mode='house',night=false,zoomLevel=1,frame=0,walking=null,live=false;
 const inStair=(x,z)=>x>=flight.left&&x<=flight.right&&z>=flight.top&&z<=flight.bottom;
@@ -2818,17 +2906,22 @@ function walkBy(dx,dz){
 }
 function tileSize(page){
  const d=pageList.get(page);
+ // Same illustrative companion scale as Room Designer.
+ if(d.companion)return [.30,.30];
+ if(page===123)return [.30,.45];
  const pair=d.dim.match(/([\d.]+)\s*×\s*([\d.]+)/);
  const unit=d.dim.includes('ft')?.3048:.001;
  return pair?[+pair[1]*unit,+pair[2]*unit]:[.60,.60];
 }
-const tileKey=(d,slot)=>d[slot]+'-'+(d[slot+'Face']||0);
-const tileName=(d,slot)=>pageList.get(d[slot]).faces[d[slot+'Face']||0].name;
+function tileName(d,slot){
+ const item=pageList.get(d[slot]);
+ return fullSet(d,slot)||slot==='steps'?item.code+' (set)':item.faces[d[slot+'Face']||0].name
+}
 function wallBands(id,height){
  const d=decor[id],mid=Math.min(height-.5,d.band/.15),r=d.thick/.3;
  if(d.style==='paint')return [[0,height,'paint']];
  if(d.style==='half')return [[0,mid,'wall'],[mid,height,'paint']];
- if(d.style==='plain')return [[0,height,'wall']];
+ if(d.style==='plain'||d.style==='set')return [[0,height,'wall']];
  if(d.style==='stripe')return [[0,mid-1,'wall'],[mid-1,mid+1,'accent'],[mid+1,height,'wall']];
  return [[0,mid-r,'wall'],[mid-r,mid+r,'border'],[mid+r,height,'accent']];
 }
@@ -2890,10 +2983,35 @@ function world(){
  }
  function floor(id,x1,x2,z1,z2,y=H*level){
   const [u,v]=dimension(id,'floor');
+  if(fullSet(decor[id],'floor')){
+   const page=decor[id].floor,grid=setGrid(page,x2-x1,z2-z1,u,v);
+   for(let j=0;j<grid.rows;j++)for(let i=0;i<grid.cols;i++){
+    const x=x1+i*u,z=z1+j*v,r=Math.min(x+u,x2),b=Math.min(z+v,z2);
+    const piece=grid.ids[j*grid.cols+i];
+    face([x,y,z],[r,y,z],[r,y,b],[x,y,b],Y,layer(id,'floor',piece),[decor[id].turn?1:0,0,0],[0,0,(r-x)/u,(b-z)/v]);
+   }
+   return
+  }
   face([x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2],Y,layer(id,'floor'),[decor[id].turn?1:0,0,0],[x1/u,z1/v,x2/u,z2/v])
  }
- function panel(id,x,z,dx,dz,h,base,n,offset=0){
+ function panel(id,x,z,dx,dz,h,base,n,offset=0,total=Math.hypot(dx,dz)){
   const length=Math.hypot(dx,dz);
+  if(fullSet(decor[id],'wall')){
+   const [u,v]=dimension(id,'wall'),grid=setGrid(decor[id].wall,total,h,u,v);
+   const flip=n[2]<0||n[0]>0;
+   const point=(along,up)=>[x+along*dx/length,base+up,z+along*dz/length];
+   for(let j=0;j<grid.rows;j++){
+    const bottom=j*v,top=Math.min(bottom+v,h);
+    for(let i=Math.floor(offset/u);i<grid.cols&&i*u<offset+length-1e-7;i++){
+     const l=Math.max(0,i*u-offset),r=Math.min(length,(i+1)*u-offset);
+     if(r<=l)continue;
+     const piece=grid.ids[j*grid.cols+i],left=(offset+l)/u-i,right=(offset+r)/u-i;
+     face(point(l,top),point(r,top),point(r,bottom),point(l,bottom),n,layer(id,'wall',piece),
+      [0,0,0],[flip?1-left:left,1-(top-bottom)/v,flip?1-right:right,1])
+    }
+   }
+   return
+  }
   for(const [lo,hi,k] of wallBands(id,h)){
    if(hi<=lo)continue;
    const plain=k==='paint',[u,v]=plain?[1,1]:dimension(id,k);
@@ -2930,8 +3048,8 @@ function world(){
     for(const sign of [-1,1]){
      const id=sign<0?neg:pos;if(!id)continue;
      const k=at+sign*.275;
-     if(alongX)panel(id,s,k,len,0,height,base,[0,0,sign],s-a);
-     else panel(id,k,s,0,len,height,base,[sign,0,0],s-a);
+     if(alongX)panel(id,s,k,len,0,height,base,[0,0,sign],s-a,b-a);
+     else panel(id,k,s,0,len,height,base,[sign,0,0],s-a,b-a);
      beam(c,.25,len,.5,.13,0x968370,12,sign*.34);
     }
     soft(alongX?c:at,alongX?at:c,alongX?len*.74:2.4,alongX?2.4:len*.74,.37);
@@ -3276,10 +3394,10 @@ async function getPrint(page){
  return imageCache.get(page)
 }
 async function cropFace(page,face=0,size=512){
- const img=await getPrint(page),d=pageList.get(page),f=d.faces[face]||d.faces[0];
+ const d=pageList.get(page),img=await getPrint(d.partner||page),f=d.faces[face]||d.faces[0];
  const [x,y,r,b]=f.rect,c=document.createElement('canvas');c.width=c.height=size;
  const g=c.getContext('2d');g.imageSmoothingQuality='high';
- g.translate(size/2,size/2);g.rotate((f.turn||0)*PI/2);
+ g.translate(size/2,size/2);g.rotate(((f.turn||0)+(page===123?3:0))*PI/2);
  g.drawImage(img,x+1,y+1,r-x-2,b-y-2,-size/2,-size/2,size,size);
  return c;
 }
@@ -3319,7 +3437,7 @@ uniform float mirror, ground,night,custom;
 uniform vec2 screen;
 uniform sampler2DArray tiles;
 uniform sampler2D shade,reflection,signboard;
-uniform vec2 properties[64];
+uniform vec2 properties[96];
 out vec4 frag;
 float hash(vec2 p){
  vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);
@@ -3595,17 +3713,17 @@ async function openPhoto(file){
  finally{URL.revokeObjectURL(url);$('hfFile').value=''}
 }
 const samples2D=new Map();
-async function photoSamples(slot){
- const d=decor.photo,key=tileKey(d,slot);
+async function photoSamples(page,idx){
+ const key=page+'-'+idx;
  if(!samples2D.has(key)){
-  const c=await cropFace(d[slot],d[slot+'Face']||0);
+  const c=await cropFace(page,idx);
   if(samples2D.size>11)samples2D.delete(samples2D.keys().next().value);
   samples2D.set(key,c.getContext('2d').getImageData(0,0,512,512).data)
  }
  return samples2D.get(key)
 }
 async function applyPlane(target,zone){
- const d=decor.photo,q=photo.points[zone],inv=transformFor(q);if(!inv)return;
+ const d={...decor.photo},q=photo.points[zone],inv=transformFor(q);if(!inv)return;
  const [a,b,c,e,f,g,k,l]=inv;
  const {width:w,height:h,data:dest}=target;
  const bounds=i=>[Math.floor(Math.min(...q.map(p=>p[i]))*(i?h:w)),Math.ceil(Math.max(...q.map(p=>p[i]))*(i?h:w))];
@@ -3613,25 +3731,34 @@ async function applyPlane(target,zone){
  const rw=4.5/photo.scale,rh=(zone==='floor'?4.1:3.05)/photo.scale;
  const patterns=[];
  for(const [lo,hi,name] of zone==='floor'?[[0,rh/.15,'floor']]:wallBands('photo',rh/.15)){
-  const paint=name==='paint',pix=paint?col(parseInt(d.paint.slice(1),16)).map(x=>255*x):await photoSamples(name);
-  const [tw,th]=paint?[1,1]:tileSize(d[name]);
-  patterns.push({y0:lo*.15,y1:hi*.15,tw,th,pix,paint})
+  const paint=name==='paint',page=d[name],set=fullSet(d,name);
+  const size=paint?[1,1]:tileSize(page),[tw,th]=name==='floor'&&d.turn?[size[1],size[0]]:size;
+  const grid=set?setGrid(page,rw,rh,tw,th):null;
+  const pixels=paint?[col(parseInt(d.paint.slice(1),16)).map(x=>255*x)]:
+   set?await Promise.all(pageList.get(page).faces.map((_,i)=>photoSamples(page,i))):
+    [await photoSamples(page,d[name+'Face']||0)];
+  patterns.push({y0:lo*.15,y1:hi*.15,tw,th,pixels,paint,grid})
  }
  for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
   const x=i/w,y=j/h,S=k*x+l*y+1,u=(a*x+b*y+c)/S,v=(e*x+f*y+g)/S;
   if(!(u>=0&&u<1&&v>=0&&v<1))continue;
   const dy=rh*(1-v);
   let pat=patterns[0];for(const p of patterns)if(dy>=p.y0)pat=p;
-  let U=u*rw,V=pat.y1-dy;
-  if(zone==='floor'&&d.turn)[U,V]=[V,U];
-  const xx=(U/pat.tw%1)*512,yy=(V/pat.th%1)*512;
+  const U=u*rw/pat.tw,V=(zone==='wall'&&pat.grid?dy:pat.y1-dy)/pat.th;
+  const iTile=Math.floor(U),jTile=Math.floor(V),grid=pat.grid;
+  const idx=grid?grid.ids[Math.min(grid.rows-1,jTile)*grid.cols+Math.min(grid.cols-1,iTile)]:0;
+  const pix=pat.pixels[idx];
+  let a0=U-iTile,a1=V-jTile;
+  if(zone==='wall'&&grid)a1=1-a1;
+  if(zone==='floor'&&d.turn)[a0,a1]=[a1,1-a0];
+  const xx=Math.min(511.999,a0*512),yy=Math.min(511.999,a1*512);
   const offset=pat.paint?0:((Math.floor(yy)*512+Math.floor(xx))*4);
   const seam=!pat.paint&&Math.min(xx,yy,512-xx,512-yy)<2?.63:1;
   const at=(j*w+i)*4;
   const lum=(dest[at]*.28+dest[at+1]*.58+dest[at+2]*.14)/255;
   for(let ch=0;ch<3;ch++){
    const lit=.55+.64*lum,shade=night?[.81,.68,.53][ch]:1;
-   dest[at+ch]=mix(dest[at+ch],pat.pix[offset+ch]*lit*seam*shade,photo.power)
+   dest[at+ch]=mix(dest[at+ch],pix[offset+ch]*lit*seam*shade,photo.power)
   }
  }
 }
@@ -3707,16 +3834,11 @@ let returnToRoom=false;
 walkFromRoom.onclick=()=>{
  if(busy)return;
  const id=['kitchen','shrine','bath','hall','garage','stairs','bedroom','street'][t],entry=displayed();
- if(id==='stairs'){decor.stairs.steps=entry.steps;decor.hall.floor=entry.floor;decor.hall.wall=entry.wall}
- else{
-  const target=decor[id];
-  target.floor=entry.floor;
-  if(entry.wall){
-   target.wall=entry.wall;target.wallFace=0;target.style='plain';
-   const wall=pageList.get(entry.wall);
-   if(wall.faces.length>1){target.accent=entry.wall;target.accentFace=1;target.style='stripe'}
-  }
- }
+ const target=id==='stairs'?decor.hall:decor[id];
+ if(id==='stairs')decor.stairs.steps=entry.steps;
+ // Preserve a deliberate floor override when importing an existing design.
+ if(entry.wall)choosePrint(target,'wall',entry.wall,false);
+ choosePrint(target,'floor',entry.floor,false);
  close();returnToRoom=true;openStudio(id)
 };
 tourLaunch.insertAdjacentHTML('beforebegin','<button id="hfStart">'+glyph('walk')+'360° House Walkthrough</button><button id="hfPhotoStart">'+glyph('photo')+'My photo</button>');
@@ -3755,6 +3877,24 @@ function visibleTiles(){
  if(slot==='floor')return DATA.filter(({data:d})=>outside.has(room)?[5,6].includes(d.group):[1,2,3,4,5,6,8].includes(d.group));
  return DATA.filter(({data:d})=>slot==='steps'?d.group===7:d.group<=2)
 }
+function usePrint(page,whole=false){
+ const d=chosenRoom();
+ // A specific band in an explicit mix remains independently editable.
+ const manual=tab==='walls'&&['mix','stripe','half'].includes(d.style)&&!whole;
+ let applied;
+ if(manual){
+  d[slot]=page;
+  d[slot+'Face']=slot==='accent'&&pageList.get(page).faces.length>1?1:0;
+  applied={[slot]:page}
+ }else applied=choosePrint(d,slot,page,!outside.has(room));
+ if(mode==='photo'){
+  photo.original=false;
+  if('wall' in applied)photo.on.wall=true;
+  if('floor' in applied)photo.on.floor=true;
+  photo.on[photo.slot]=true
+ }
+ refreshStudio();rebuild()
+}
 function listTiles(){
  const q=$('hfFilter').value.trim().toLowerCase(),bucket=$('hfTiles'),d=chosenRoom();
  const rows=visibleTiles().filter(({data:m})=>(m.code+' '+m.finish+' '+m.size+' '+m.series).toLowerCase().includes(q));
@@ -3765,13 +3905,11 @@ function listTiles(){
    const b=node('button',''),img=new Image(),caption=node('b','');
    img.src=row.thumb;img.alt='';img.loading='lazy';b.dataset.no=row.data.page;
    caption.textContent=row.data.code;b.title=caption.textContent+' · '+row.data.finish+' · '+row.data.size;b.append(img,caption);
-   b.onclick=()=>{
-    const opt=chosenRoom();opt[slot]=row.data.page;
-    if(slot!=='steps')opt[slot+'Face']=slot==='accent'&&row.data.faces.length>1?1:0;
-    if(slot==='wall'&&opt.style==='paint')opt.style='plain';
-    if(mode==='photo'){photo.on[photo.slot]=true;photo.original=false}
-    refreshStudio();rebuild();
-   };bucket.append(b)
+   if(isTileSet(row.data)||row.data.group===7){
+    const badge=node('span','hfBadge');badge.textContent='Set';b.append(badge);
+    b.title+=' · '+row.data.faces.length+' prints'+(row.data.pair&&!outside.has(room)?' + matching floor':'')
+   }
+   b.onclick=()=>usePrint(row.data.page);bucket.append(b)
   });
   if(!rows.length)bucket.textContent='No matching tiles.'
  }
@@ -3814,8 +3952,9 @@ function refreshStudio(){
   return
  }
  if(tab==='walls'){
+  $('hfSetMode').disabled=!isTileSet(pageList.get(d.wall));
   $('hfPattern').value=d.style;$('hfPaint').value=d.paint;$('hfBand').value=d.band;$('hfThick').value=d.thick;
-  hide('hfBandRow',['paint','plain'].includes(d.style));hide('hfThickRow',d.style!=='mix');
+  hide('hfBandRow',['paint','plain','set'].includes(d.style));hide('hfThickRow',d.style!=='mix');
   hide('hfPaintRow',!['paint','half'].includes(d.style));hide('hfColors',$('hfPaintRow').hidden);
   for(const b of $('hfColors').children)mark(b,b.dataset.color===d.paint);
  }
@@ -3833,10 +3972,26 @@ function refreshStudio(){
  $('hfThumb').src=row.thumb;
  set('hfCode',m.code);set('hfFinish',m.finish+' · '+m.size);
  $('hfFaces').replaceChildren();
+ const all=fullSet(d,slot),canUseSet=isTileSet(m)&&['wall','floor'].includes(slot);
+ const paired=!!m.pair&&d.floor===m.pair&&!outside.has(room);
+ if(canUseSet){
+  const full=node('button','hfAll');full.textContent='Full set';mark(full,all);
+  full.onclick=()=>usePrint(m.page,true);$('hfFaces').append(full)
+ }
+ const info=slot==='steps'?'Step and riser applied together.':all?
+   m.faces.length+' prints applied'+(paired?'  ·  '+pageList.get(m.pair).code+' floor':''):
+   canUseSet?'Choose Full set to restore all prints.':
+   m.companion&&fullSet(d,'wall')&&pageList.get(d.wall).pair===m.page?'Paired with '+pageList.get(d.wall).code:'';
+ set('hfSetInfo',info);hide('hfSetInfo',!info);
  if(m.faces.length>1&&slot!=='steps'){
   m.faces.forEach((f,i)=>{
-   const b=node('button','');b.textContent=f.name;mark(b,i===(d[slot+'Face']||0));
-   b.onclick=()=>{d[slot+'Face']=i;refreshStudio();rebuild()};$('hfFaces').append(b)
+   const b=node('button','');b.textContent=f.name;mark(b,!all&&i===(d[slot+'Face']||0));
+   b.onclick=()=>{
+    if(slot==='wall'&&d.style==='set')d.style='plain';
+    if(slot==='floor')d.floorSet=false;
+    if(isPhoto){photo.original=false;photo.on[photo.slot]=true}
+    d[slot+'Face']=i;refreshStudio();rebuild()
+   };$('hfFaces').append(b)
   })
  }
  hide('hfRotateRow',slot!=='floor');$('hfTurn').checked=d.turn;
@@ -4000,7 +4155,11 @@ for(const b of $('hfTabs').children)b.onclick=()=>{
  if(mode==='photo'&&tab==='walls'){photo.on.wall=true;photo.original=false;photo.slot='wall';previewPhoto()}
  refreshStudio();$('hfBody').scrollTop=0
 };
-$('hfPattern').onchange=e=>{chosenRoom().style=e.target.value;slot='wall';refreshStudio();rebuild()};
+$('hfPattern').onchange=e=>{
+ slot='wall';
+ if(e.target.value==='set')return usePrint(chosenRoom().wall,true);
+ chosenRoom().style=e.target.value;refreshStudio();rebuild()
+};
 $('hfTurn').onchange=e=>{chosenRoom().turn=e.target.checked;rebuild()};
 for(let k of ['Band','Paint','Thick','Dx','Dz','Rot','Fabric']){
  const item=$('hf'+k);item.oninput=()=>{
